@@ -1,0 +1,17 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "FiiO AIR AMP",
+        "description": "Utilise l’adresse IPv4 locale réservée à l’ampli. La vérification lit le volume et l’entrée sans les modifier.",
+        "data": {"host": "Adresse IPv4 locale"}
+      }
+    },
+    "error": {
+      "invalid_host": "Saisis une adresse IPv4 privée.",
+      "invalid_device": "La réponse ou la plage de volume ne correspond pas à l’AIR AMP pris en charge.",
+      "cannot_connect": "Lecture impossible. Vérifie que l’ampli est allumé, que son adresse est correcte et que Home Assistant peut le joindre sur le port TCP 12100."
+    },
+    "abort": {"already_configured": "Cette adresse est déjà configurée."}
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "FiiO AIR AMP",
+        "description": "Use the amplifier’s reserved local IPv4 address. Setup checks the current volume and input without changing them.",
+        "data": {"host": "Local IPv4 address"}
+      }
+    },
+    "error": {
+      "invalid_host": "Enter a private IPv4 address.",
+      "invalid_device": "The response does not match the supported AIR AMP protocol or volume range.",
+      "cannot_connect": "Could not read the amplifier. Check power, address and local TCP access on port 12100."
+    },
+    "abort": {"already_configured": "This address is already configured."}
+  }
+}

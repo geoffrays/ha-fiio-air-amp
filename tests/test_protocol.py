@@ -31,6 +31,7 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
         self.writes = []
         self.errors = []
         self.tasks = set()
+        self.connections = 0
         self.server = await asyncio.start_server(self.handle, "127.0.0.1", 0)
         self.client = protocol.AirAmp("127.0.0.1", self.server.sockets[0].getsockname()[1])
 
@@ -43,11 +44,14 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
 
     async def handle(self, reader, writer):
         self.tasks.add(asyncio.current_task())
+        self.connections += 1
         try:
             while True:
                 head = await reader.readexactly(8)
                 payload = await reader.readexactly(int(head[4:], 16) - 8)
                 if head == b"0599000c":
+                    if self.mode == "drop_first" and self.connections == 1:
+                        return
                     response = reply(b"A599", self.identity)
                 elif head == b"05010008":
                     if self.mode == "bad":
@@ -66,7 +70,9 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
                     self.writes.append(target)
                     if self.mode != "stale":
                         self.volume = target
-                    if self.mode == "disconnect":
+                    if self.mode in ("disconnect", "lost_write"):
+                        if self.mode == "lost_write":
+                            self.volume = 30
                         return
                     response = reply(b"a502", b"0000" if self.mode == "wrong" else payload.upper())
                 else:
@@ -143,9 +149,55 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_no_replay_after_lost_ack(self):
         self.mode = "disconnect"
-        with self.assertRaises(EOFError):
-            await self.client.step(1)
+        state = await self.client.step(1)
+        self.assertEqual(state.volume, 31)
+        self.assertEqual(self.connections, 2)
         self.assertEqual(self.writes, [31])
+
+    async def test_unconfirmed_write_is_not_replayed(self):
+        self.mode = "lost_write"
+        with self.assertRaises(protocol.ProtocolError):
+            await self.client.step(1)
+        self.assertEqual(self.connections, 2)
+        self.assertEqual(self.writes, [31])
+
+    async def test_early_eof_reopens_for_poll(self):
+        self.mode = "drop_first"
+        self.assertEqual((await self.client.read()).volume, 30)
+        self.assertEqual(self.connections, 2)
+        self.assertEqual(self.writes, [])
+
+    async def test_reset_before_third_command_reloads_volume(self):
+        await self.client.step(-1)
+        await self.client.step(1)
+        original = protocol._read_state
+        async def reset_once(*args):
+            if self.connections == 3:
+                self.volume = 24
+                raise ConnectionResetError(104, "Connection reset by peer")
+            return await original(*args)
+        with patch.object(protocol, "_read_state", reset_once):
+            state = await self.client.step(1)
+        self.assertEqual(state.volume, 25)
+        self.assertEqual(self.writes, [29, 30, 25])
+
+    async def test_reset_after_write_does_not_repeat_step(self):
+        original = protocol._read_state
+        async def reset_during_verification(*args):
+            if self.writes and self.connections == 1:
+                raise ConnectionResetError(104, "Connection reset by peer")
+            return await original(*args)
+        with patch.object(protocol, "_read_state", reset_during_verification):
+            state = await self.client.step(-1)
+        self.assertEqual(state.volume, 29)
+        self.assertEqual(self.writes, [29])
+
+    async def test_persistent_reset_has_bounded_retries(self):
+        with patch.object(protocol, "_read_state", side_effect=ConnectionResetError):
+            with self.assertRaises(ConnectionResetError):
+                await self.client.step(1)
+        self.assertEqual(self.connections, 3)
+        self.assertEqual(self.writes, [])
 
     async def test_wrong_ack(self):
         self.mode = "wrong"

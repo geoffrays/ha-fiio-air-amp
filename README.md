@@ -42,26 +42,28 @@ folder or uninstall it through HACS, then restart Core.
 
 ## Apple Home
 
-The entity has device class `receiver`. Home Assistant's
-[HomeKit Bridge](https://www.home-assistant.io/integrations/homekit/)
-supports receiver volume controls through Apple Remote. Check the existing
-bridge filters before adding anything. If a separate accessory is needed,
-exclude this entity from other bridges to avoid duplicates. Pair it once.
-The controls Apple displays depend on the client. This integration does not
-provide AirPlay, native HomeKit pairing or a power switch.
+Use [HomeKit accessory mode](https://www.home-assistant.io/integrations/homekit/#accessory-mode)
+with only this receiver selected. Avoid including it in any other bridge.
+After pairing, open **Apple TV Remote** in iPhone Control Center, select
+the FiiO and press the physical volume down button once. The Home tile
+may show only a power button. Apple may offer power and mute controls
+even though neither works with this version. This integration does not
+provide AirPlay.
 
 ## Validation and compatibility
 
 Hardware checks covered the identification response `0304`, USB input ID 1,
 a reported maximum of 90, and a one-step round trip via the local protocol.
 The Home Assistant 2026.12.3 entity and configuration form were exercised in
-an isolated process. Apple Home, simultaneous iOS control and long-running
-operation have not been verified. Other firmware may return different values.
+an isolated process. HomeKit volume actions were observed in Home Assistant.
+Concurrent use with FiiO Control and long-running operation remain unverified.
+Other firmware may return different values.
 Unknown signatures or incompatible scales are rejected before a volume write.
 
-The client uses short connections and serializes operations. It retries refused
-connections before sending commands. A volume change is sent once, acknowledged
-and checked against a new state reading. If confirmation fails, check the
+The client uses short connections and serializes operations. It can reconnect
+up to twice after a connection drop. It never repeats a volume write. If the
+acknowledgement is lost, it checks the actual volume, maximum and input
+on a new connection. If confirmation fails, check the
 physical volume before retrying.
 
 Run the included tests from the project directory with Python 3.12 or later.
@@ -72,6 +74,16 @@ python3 -m unittest discover -s tests -v
 
 The tests use only the standard library and a simulated amplifier on loopback.
 They never contact real audio equipment.
+
+## Manufacturer documentation
+
+FiiO describes [local app control](https://www.fiio.com/newsinfo/1145470.html)
+and [mode switching](https://www.fiio.com/newsinfo/1145463.html).
+The AIR AMP has seven modes and the K17 has eight. Only the USB input ID
+has been verified on the AIR AMP. Its status includes a `muteMode` field.
+The meaning of the field and the mute command remain unverified.
+The [hardware guide](https://www.fiio.com/newsinfo/1145465.html) distinguishes
+infrared standby from using the physical switch to cut power.
 
 ## Credits
 

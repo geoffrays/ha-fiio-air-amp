@@ -1,6 +1,7 @@
 """Small asynchronous client for the AIR AMP's local volume protocol."""
 
 import asyncio
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 import json
 import math
@@ -66,23 +67,31 @@ async def _read_state(reader, writer):
 
 
 class AirAmp:
-    """One short connection per operation. Never retry a volume write."""
+    """Use short connections. Never retry a volume write."""
 
     def __init__(self, host, port=PORT):
         self.host = host
         self.port = port
         self._lock = asyncio.Lock()
 
-    async def _open(self):
-        for delay in (0, 1, 2):
-            if delay:
-                await asyncio.sleep(delay)
+    @asynccontextmanager
+    async def _session(self):
+        async with asyncio.timeout(TIMEOUT):
+            reader, writer = await asyncio.open_connection(self.host, self.port)
+        try:
+            writer.write(IDENTIFY)
+            await writer.drain()
+            hello = await _replies(reader, {b"a599"})
+            if hello[b"a599"] != b"0304":
+                raise ProtocolError("Unknown AIR AMP identification")
+            yield reader, writer
+        finally:
+            writer.close()
             try:
-                async with asyncio.timeout(TIMEOUT):
-                    return await asyncio.open_connection(self.host, self.port)
-            except ConnectionRefusedError:
-                if delay == 2:
-                    raise
+                async with asyncio.timeout(1):
+                    await writer.wait_closed()
+            except OSError:
+                pass
 
     async def read(self):
         return await self._exchange()
@@ -98,37 +107,38 @@ class AirAmp:
         return await self._exchange(delta=delta)
 
     async def _exchange(self, *, fraction=None, delta=0):
-        async with self._lock:
-            reader, writer = await self._open()
-            try:
-                async with asyncio.timeout(12):
-                    writer.write(IDENTIFY)
-                    await writer.drain()
-                    hello = await _replies(reader, {b"a599"})
-                    if hello[b"a599"] != b"0304":
-                        raise ProtocolError("Unknown AIR AMP identification")
-                    state = await _read_state(reader, writer)
-                    if fraction is None and not delta:
-                        return state
-                    if fraction is None:
-                        target = max(0, min(state.maximum, state.volume + delta))
-                    else:
-                        target = round(fraction * state.maximum)
-                    if target == state.volume:
-                        return state
-                    writer.write(f"0502000c{target:04x}".encode("ascii"))
-                    await writer.drain()
-                    ack = await _replies(reader, {b"a502"})
-                    if ack[b"a502"].lower() != f"{target:04x}".encode("ascii"):
-                        raise ProtocolError("Unexpected volume acknowledgement")
-                    actual = await _read_state(reader, writer)
-                    if actual.volume != target:
-                        raise ProtocolError("Volume changed during verification")
-                    return actual
-            finally:
-                writer.close()
+        async with self._lock, asyncio.timeout(12):
+            # Once a write might have reached the device, all further attempts
+            # are read-only, even if drain() or the acknowledgement failed.
+            pending = None
+            for delay in (0, 1, 2):
+                if delay:
+                    await asyncio.sleep(delay)
                 try:
-                    async with asyncio.timeout(1):
-                        await writer.wait_closed()
-                except OSError:
-                    pass
+                    async with self._session() as (reader, writer):
+                        state = await _read_state(reader, writer)
+                        if pending is not None:
+                            if state != pending:
+                                raise ProtocolError("Volume could not be confirmed after reconnect")
+                            return state
+                        if fraction is None and not delta:
+                            return state
+                        if fraction is None:
+                            target = max(0, min(state.maximum, state.volume + delta))
+                        else:
+                            target = round(fraction * state.maximum)
+                        if target == state.volume:
+                            return state
+                        pending = Status(target, state.maximum, state.input_id)
+                        writer.write(f"0502000c{target:04x}".encode("ascii"))
+                        await writer.drain()
+                        ack = await _replies(reader, {b"a502"})
+                        if ack[b"a502"].lower() != f"{target:04x}".encode("ascii"):
+                            raise ProtocolError("Unexpected volume acknowledgement")
+                        actual = await _read_state(reader, writer)
+                        if actual != pending:
+                            raise ProtocolError("Volume or input changed during verification")
+                        return actual
+                except (ConnectionError, asyncio.IncompleteReadError):
+                    if delay == 2:
+                        raise

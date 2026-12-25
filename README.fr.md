@@ -41,27 +41,41 @@ avec HACS ou son dossier, puis redémarre Core.
 
 ## Apple Maison
 
-Le lecteur est déclaré comme récepteur audio. Le
-[pont HomeKit de Home Assistant](https://www.home-assistant.io/integrations/homekit/)
-peut transmettre les commandes de volume à la télécommande Apple.
-Vérifie les filtres du pont existant avant tout ajout. Si un accessoire séparé
-est nécessaire, exclus le lecteur des autres ponts avant de l’associer une seule
-fois. Les commandes visibles dépendent du client Apple. L’intégration n’ajoute
-ni récepteur AirPlay ni interrupteur de mise en veille.
+Configure le [pont HomeKit](https://www.home-assistant.io/integrations/homekit/#accessory-mode)
+en mode accessoire individuel, avec le seul lecteur FiiO. Évite de l’inclure
+dans un second pont. Une fois le jumelage terminé, ouvre **Télécommande Apple TV**
+dans le Centre de contrôle de l’iPhone. Sélectionne le FiiO en haut et utilise
+les boutons de volume physiques de l’iPhone. Commence par un appui sur Volume −.
+La tuile de Maison peut afficher uniquement un bouton d’alimentation.
+Les commandes d’alimentation et de sourdine visibles dans les interfaces Apple
+sont sans effet avec cette version. L’intégration ne fournit pas AirPlay.
 
 ## Vérifications
 
 Le protocole a été testé sur un AIR AMP répondant avec la signature `0304`, une
 entrée USB numérotée 1 et une limite de 90. L’ampli a confirmé une baisse d’un
 cran et le retour au niveau précédent. Le lecteur et le formulaire ont été
-vérifiés dans un processus isolé avec Home Assistant 2026.12.3. Il reste à
-valider Maison, la coexistence avec l’application iOS et le fonctionnement
-prolongé. Un appareil inconnu ou une plage de volume incompatible bloque la commande.
+vérifiés dans un processus isolé avec Home Assistant 2026.12.3.
+La transmission des ordres de volume par HomeKit jusqu’à Home Assistant a été
+observée. Le fonctionnement prolongé et la coexistence avec FiiO Control
+restent à valider. Un appareil inconnu ou une plage de volume incompatible bloque la commande.
 
-Les opérations se font l’une après l’autre. En cas de refus de connexion,
-le client attend avant de se reconnecter. Chaque changement de volume est envoyé
-une fois puis contrôlé par une nouvelle lecture. Si la confirmation échoue,
+Les opérations se font l’une après l’autre. En cas de coupure, le client peut
+rétablir la connexion deux fois. Une commande de volume déjà envoyée ne sera
+jamais répétée. En cas de perte de sa confirmation, le client vérifie le
+volume, la limite et l’entrée par une nouvelle lecture. Si la confirmation échoue,
 vérifie le volume physique avant de réessayer.
+
+## Ce que documente FiiO
+
+FiiO décrit le [contrôle sur le réseau local](https://www.fiio.com/newsinfo/1145470.html)
+et le [choix du mode dans son application](https://www.fiio.com/newsinfo/1145463.html).
+L’AIR AMP a sept modes, le K17 en a huit. Seul le numéro de l’entrée USB a
+été vérifié sur l’AIR AMP. Le champ `muteMode` figure dans sa réponse,
+mais sa signification et la commande de sourdine restent à confirmer.
+Le [guide du constructeur](https://www.fiio.com/newsinfo/1145465.html)
+distingue la veille par télécommande infrarouge de la coupure de courant
+par l’interrupteur physique.
 
 Les tests du [guide anglais](README.md) utilisent un simulateur local.
 Le protocole s’appuie sur les [travaux de pimeys sur le K17](https://github.com/pimeys/homeassistant-fiio-k17/blob/main/docs/protocol.md).

@@ -2,6 +2,9 @@
 
 [English guide](README.md)
 
+- [Firmware SoC 124, commandes Wi-Fi et volume dans Maison](docs/firmware-air-amp.fr.md)
+- [Essais de veille et de réveil Wi-Fi, comparaison avec le K17](docs/veille-wifi.fr.md)
+
 Cette intégration communautaire crée un récepteur audio dans Home Assistant.
 Elle pilote le volume, la sourdine et la source sur le réseau local, sans compte cloud.
 
@@ -77,12 +80,16 @@ les boutons de volume physiques de l’iPhone. Commence par un appui sur Volume 
 Utilise le bouton haut-parleur de la télécommande pour la sourdine.
 La liste des entrées est transmise par HomeKit à la fiche du récepteur.
 Les contrôles visibles dépendent de la version du client Apple.
+Sur l’iPhone testé, les boutons de volume s’utilisent dans la télécommande.
+Pour un curseur de volume, utilise la fiche du lecteur dans Home Assistant.
 Le bouton d’alimentation reste sans effet. L’intégration ne fournit pas AirPlay.
 
 ### Si Maison affiche seulement le bouton d’alimentation
 
 Les réglages du récepteur peuvent lister les entrées sans proposer de sélecteur
-sur la fiche principale. Le nom sur la tuile indique la source en cours.
+sur la fiche principale. Quitte complètement Maison puis relance-la.
+Le sélecteur est apparu sur Mac et iPhone sans nouveau jumelage.
+Le nom sur la tuile indique la source en cours.
 Pour naviguer avec la télécommande, copie [cette automatisation facultative](examples/apple-remote.yaml)
 dans l’éditeur YAML d’une nouvelle automatisation. Adapte `media_player.fiio_air_amp`
 partout si nécessaire. Vérifie que les touches ne sont pas déjà utilisées.

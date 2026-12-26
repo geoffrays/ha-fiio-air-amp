@@ -116,6 +116,9 @@ They never contact real audio equipment.
 
 ## Manufacturer documentation
 
+- [SoC 124 firmware, Wi-Fi protocol and Apple Home volume controls (French)](docs/firmware-air-amp.fr.md)
+- [Network standby tests and K17 firmware comparison (French)](docs/veille-wifi.fr.md)
+
 FiiO describes [local app control](https://www.fiio.com/newsinfo/1145470.html)
 and [mode switching](https://www.fiio.com/newsinfo/1145463.html).
 The AIR AMP has seven modes and the K17 has eight. We observed and selected all

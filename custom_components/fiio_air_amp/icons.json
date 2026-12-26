@@ -1,0 +1,17 @@
+{
+  "entity": {
+    "button": {
+      "volume_up": {
+        "default": "mdi:volume-plus"
+      },
+      "volume_down": {
+        "default": "mdi:volume-minus"
+      }
+    },
+    "select": {
+      "equalizer": {
+        "default": "mdi:equalizer"
+      }
+    }
+  }
+}

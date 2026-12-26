@@ -1,6 +1,6 @@
 # FiiO AIR AMP · Firmware SoC 124 et commandes Wi-Fi
 
-Relevé du 26 décembre 2026 · Intégration Home Assistant 0.3.0 · Signature `0304`
+Relevé du 26 décembre 2026 · Relevé fait avec la version 0.3.0 · Signature `0304`
 
 Le volume, la sourdine et les sept entrées ont été vérifiés sur un AIR AMP.
 **Aucun ordre de mise en veille ou de réveil Wi-Fi n’est validé.** La version
@@ -35,7 +35,11 @@ et [la mise à jour de la fiche](https://github.com/home-assistant/core/blob/202
 ne synchronise pas le niveau courant. Modifier uniquement le type annoncé
 risquerait de transmettre un niveau incorrect. Même avec une conversion
 correcte, l’affichage d’un curseur dépend de Maison et reste à vérifier.
-Cette intégration ne modifie pas le pont et ne crée aucun accessoire de volume.
+L’intégration ne modifie pas le pont.
+
+**Risque à connaître.** Le défaut de conversion existe déjà en mode relatif. Une
+app HomeKit qui écrit 1 % envoie la valeur 1, que Home Assistant lit comme 100 %.
+Depuis la version 0.4.0, la hausse par geste est limitée.
 
 ## Protocole local observé
 
@@ -84,7 +88,8 @@ a été contrôlé par relecture, sans test de restitution audio sur chaque entr
 
 **Une bascule de source peut rétablir le son.** Le client descend à 1 au
 maximum, ou à 0 si l’ampli était en sourdine. Il relit le niveau avant la
-bascule et réactive la sourdine si nécessaire. Il laisse le volume réduit.
+bascule et réactive la sourdine si nécessaire. Depuis la version 0.4.0, il
+rétablit ensuite le niveau précédent, sauf si l’option est désactivée.
 Demander à nouveau la source active conserve le niveau. Si `muteMode` ne vaut
 ni 0 ni 1, le client désactive les commandes de sourdine et de source.
 
@@ -127,7 +132,6 @@ une confirmation de FiiO sur le maintien de la liaison Wi-Fi et le mode de
 réveil. Une commande de veille devrait être vérifiée par l’afficheur et une
 commande de réveil par le retour autonome de l’afficheur et du service TCP.
 
-Les [33 tests de protocole](../tests/test_protocol.py) ont réussi sur un
-simulateur local. Ils couvrent les échanges, les contrôles de niveau, la
-sourdine, les entrées et les reprises après erreur. Ils ne simulent ni
-l’app Maison ni la veille matérielle.
+Les [tests](../tests) utilisent un simulateur local et le vrai code des
+accessoires HomeKit de Home Assistant. Ils ne simulent ni l’app Maison ni la
+veille matérielle.

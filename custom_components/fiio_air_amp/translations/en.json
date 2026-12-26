@@ -3,15 +3,162 @@
     "step": {
       "user": {
         "title": "FiiO AIR AMP",
-        "description": "Use the amplifier’s reserved local IPv4 address. Setup checks the current volume and input without changing them.",
-        "data": {"host": "Local IPv4 address"}
+        "description": "Setup reads the amplifier without changing any setting.",
+        "data": {
+          "host": "Local IPv4 address"
+        },
+        "data_description": {
+          "host": "The address shown in the network menu of the amplifier. Reserve it in your router."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the address",
+        "description": "Your entities, automations and Apple Home pairing are kept.",
+        "data": {
+          "host": "Local IPv4 address"
+        },
+        "data_description": {
+          "host": "The address shown in the network menu of the amplifier. Reserve it in your router."
+        }
       }
     },
     "error": {
       "invalid_host": "Enter a private IPv4 address.",
-      "invalid_device": "The response does not match the supported AIR AMP protocol or volume range.",
-      "cannot_connect": "Could not read the amplifier. Check power, address and local TCP access on port 12100."
+      "invalid_device": "The reply does not match a supported AIR AMP.",
+      "cannot_connect": "The amplifier does not answer. Check that it is on, close FiiO Control and check access to TCP port 12100."
     },
-    "abort": {"already_configured": "This address is already configured."}
+    "abort": {
+      "already_configured": "This address is already configured.",
+      "reconfigure_successful": "The address was updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "menu_options": {
+          "pairing": "Pair with Apple Home",
+          "moode": "moOde player",
+          "players": "Other players",
+          "apple_home": "Apple Home tile",
+          "volume": "Volume and connection"
+        }
+      },
+      "volume": {
+        "title": "Volume and connection",
+        "data": {
+          "max_level": "Highest level",
+          "max_rise": "Largest rise in one gesture",
+          "step": "Levels per press",
+          "restore_level": "Restore the volume after an input change",
+          "keep_connected": "Stay connected"
+        },
+        "data_description": {
+          "max_level": "On the scale shown by the amplifier. The knob and the infrared remote are not limited.",
+          "max_rise": "Protects against a wrong slider or voice request. 0 removes the limit.",
+          "step": "Used by the buttons and by the volume keys of the iPhone.",
+          "restore_level": "When off, the volume stays at 1 after a change.",
+          "keep_connected": "Faster updates, but FiiO Control can no longer connect."
+        }
+      },
+      "players": {
+        "title": "What is playing",
+        "description": "The amplifier cannot know the title of what arrives on a cable. Choose the player connected to each input to show its title and cover and to control playback.",
+        "data": {
+          "input_1": "USB",
+          "input_2": "Optical",
+          "input_3": "Coaxial",
+          "input_4": "Line In",
+          "input_6": "Bluetooth",
+          "input_7": "Streaming",
+          "input_8": "Local playback"
+        }
+      },
+      "apple_home": {
+        "title": "Apple Home tile",
+        "description": "This tile shows what is playing under the name of the amplifier. It replaces the receiver shared by a HomeKit Bridge: remove that one after pairing, or you will see the amplifier twice.",
+        "data": {
+          "tile": "Publish the tile"
+        },
+        "data_description": {
+          "tile": "A pairing code appears in the notifications of Home Assistant."
+        }
+      },
+      "pairing": {
+        "title": "Pair with Apple Home",
+        "description": "In Apple Home, choose Add Accessory and scan this code, or choose More options and enter {code}.",
+        "data": {
+          "qr_code": "QR code"
+        }
+      },
+      "moode": {
+        "title": "moOde player",
+        "description": "Shows what moOde plays, including AirPlay and Spotify. In moOde, turn on Metadata file in the system settings.",
+        "data": {
+          "moode_host": "Address of moOde",
+          "moode_input": "Input of the amplifier"
+        },
+        "data_description": {
+          "moode_host": "Leave empty to stop using moOde.",
+          "moode_input": "The input that receives the sound of moOde."
+        }
+      }
+    },
+    "error": {
+      "invalid_host": "Enter a private IPv4 address or a local name.",
+      "cannot_connect_moode": "moOde does not answer at this address."
+    }
+  },
+  "entity": {
+    "button": {
+      "volume_up": {
+        "name": "Volume up"
+      },
+      "volume_down": {
+        "name": "Volume down"
+      }
+    },
+    "select": {
+      "equalizer": {
+        "name": "Equalizer",
+        "state": {
+          "off": "Off",
+          "jazz": "Jazz",
+          "rock": "Rock",
+          "rnb": "R&B",
+          "hip_hop": "Hip-Hop",
+          "pop": "Pop",
+          "dance": "Dance",
+          "classical": "Classical",
+          "custom_1": "Custom 1",
+          "custom_2": "Custom 2",
+          "custom_3": "Custom 3",
+          "custom_4": "Custom 4",
+          "custom_5": "Custom 5",
+          "custom_6": "Custom 6",
+          "custom_7": "Custom 7",
+          "custom_8": "Custom 8",
+          "custom_9": "Custom 9",
+          "custom_10": "Custom 10"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_read": {
+      "message": "Cannot read the amplifier ({error})."
+    },
+    "not_confirmed": {
+      "message": "The amplifier did not confirm the command. Check its display."
+    },
+    "unknown_source": {
+      "message": "Unknown input: {source}."
+    },
+    "no_linked_player": {
+      "message": "No player is linked to the input {source}. Choose one in the options of the integration."
+    },
+    "controlled_elsewhere": {
+      "message": "Playback is controlled by the device that uses {service}."
+    }
   }
 }

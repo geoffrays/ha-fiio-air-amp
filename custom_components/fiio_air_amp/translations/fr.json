@@ -3,15 +3,162 @@
     "step": {
       "user": {
         "title": "FiiO AIR AMP",
-        "description": "Utilise l’adresse IPv4 locale réservée à l’ampli. La vérification lit le volume et l’entrée sans les modifier.",
-        "data": {"host": "Adresse IPv4 locale"}
+        "description": "L’ajout lit l’état de l’ampli sans modifier aucun réglage.",
+        "data": {
+          "host": "Adresse IPv4 locale"
+        },
+        "data_description": {
+          "host": "L’adresse affichée dans le menu réseau de l’ampli. Réserve-la dans ton routeur."
+        }
+      },
+      "reconfigure": {
+        "title": "Changer l’adresse",
+        "description": "Tes entités, tes automatisations et le jumelage avec Maison sont conservés.",
+        "data": {
+          "host": "Adresse IPv4 locale"
+        },
+        "data_description": {
+          "host": "L’adresse affichée dans le menu réseau de l’ampli. Réserve-la dans ton routeur."
+        }
       }
     },
     "error": {
-      "invalid_host": "Saisis une adresse IPv4 privée.",
-      "invalid_device": "La réponse ou la plage de volume ne correspond pas à l’AIR AMP pris en charge.",
-      "cannot_connect": "Lecture impossible. Vérifie que l’ampli est allumé, que son adresse est correcte et que Home Assistant peut le joindre sur le port TCP 12100."
+      "invalid_host": "Indique une adresse IPv4 privée.",
+      "invalid_device": "La réponse ne correspond pas à un AIR AMP pris en charge.",
+      "cannot_connect": "L’ampli ne répond pas. Vérifie qu’il est allumé, ferme FiiO Control et contrôle l’accès au port TCP 12100."
     },
-    "abort": {"already_configured": "Cette adresse est déjà configurée."}
+    "abort": {
+      "already_configured": "Cette adresse est déjà configurée.",
+      "reconfigure_successful": "L’adresse a été mise à jour."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "menu_options": {
+          "pairing": "Jumeler avec Maison",
+          "moode": "Lecteur moOde",
+          "players": "Autres lecteurs",
+          "apple_home": "Tuile Apple Maison",
+          "volume": "Volume et connexion"
+        }
+      },
+      "volume": {
+        "title": "Volume et connexion",
+        "data": {
+          "max_level": "Niveau maximal",
+          "max_rise": "Hausse maximale par geste",
+          "step": "Crans par appui",
+          "restore_level": "Rétablir le volume après un changement d’entrée",
+          "keep_connected": "Rester connecté"
+        },
+        "data_description": {
+          "max_level": "Sur l’échelle affichée par l’ampli. La molette et la télécommande infrarouge ne sont pas limitées.",
+          "max_rise": "Protège d’un curseur ou d’une demande vocale erronée. 0 supprime la limite.",
+          "step": "Utilisé par les boutons et par les touches de volume de l’iPhone.",
+          "restore_level": "Si l’option est désactivée, le volume reste à 1 après un changement.",
+          "keep_connected": "Retour d’état plus rapide, mais FiiO Control ne peut plus se connecter."
+        }
+      },
+      "players": {
+        "title": "Ce qui joue",
+        "description": "L’ampli ne peut pas connaître le titre de ce qui arrive par un câble. Choisis le lecteur branché sur chaque entrée pour afficher son titre et sa pochette et commander la lecture.",
+        "data": {
+          "input_1": "USB",
+          "input_2": "Optique",
+          "input_3": "Coaxial",
+          "input_4": "Entrée ligne",
+          "input_6": "Bluetooth",
+          "input_7": "Streaming",
+          "input_8": "Lecture locale"
+        }
+      },
+      "apple_home": {
+        "title": "Tuile Apple Maison",
+        "description": "Cette tuile affiche ce qui joue sous le nom de l’ampli. Elle remplace le récepteur partagé par un pont HomeKit : supprime ce dernier après le jumelage, sinon l’ampli apparaîtra deux fois.",
+        "data": {
+          "tile": "Publier la tuile"
+        },
+        "data_description": {
+          "tile": "Un code de jumelage apparaît dans les notifications de Home Assistant."
+        }
+      },
+      "pairing": {
+        "title": "Jumeler avec Maison",
+        "description": "Dans Maison, choisis Ajouter un accessoire et scanne ce code, ou choisis Plus d’options et saisis {code}.",
+        "data": {
+          "qr_code": "QR code"
+        }
+      },
+      "moode": {
+        "title": "Lecteur moOde",
+        "description": "Affiche ce que joue moOde, y compris en AirPlay et avec Spotify. Dans moOde, active Metadata file dans les réglages système.",
+        "data": {
+          "moode_host": "Adresse de moOde",
+          "moode_input": "Entrée de l’ampli"
+        },
+        "data_description": {
+          "moode_host": "Laisse vide pour ne plus utiliser moOde.",
+          "moode_input": "L’entrée qui reçoit le son de moOde."
+        }
+      }
+    },
+    "error": {
+      "invalid_host": "Indique une adresse IPv4 privée ou un nom local.",
+      "cannot_connect_moode": "moOde ne répond pas à cette adresse."
+    }
+  },
+  "entity": {
+    "button": {
+      "volume_up": {
+        "name": "Volume plus"
+      },
+      "volume_down": {
+        "name": "Volume moins"
+      }
+    },
+    "select": {
+      "equalizer": {
+        "name": "Égaliseur",
+        "state": {
+          "off": "Désactivé",
+          "jazz": "Jazz",
+          "rock": "Rock",
+          "rnb": "R&B",
+          "hip_hop": "Hip-Hop",
+          "pop": "Pop",
+          "dance": "Dance",
+          "classical": "Classique",
+          "custom_1": "Personnalisé 1",
+          "custom_2": "Personnalisé 2",
+          "custom_3": "Personnalisé 3",
+          "custom_4": "Personnalisé 4",
+          "custom_5": "Personnalisé 5",
+          "custom_6": "Personnalisé 6",
+          "custom_7": "Personnalisé 7",
+          "custom_8": "Personnalisé 8",
+          "custom_9": "Personnalisé 9",
+          "custom_10": "Personnalisé 10"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_read": {
+      "message": "Lecture de l’ampli impossible ({error})."
+    },
+    "not_confirmed": {
+      "message": "L’ampli n’a pas confirmé la commande. Vérifie son afficheur."
+    },
+    "unknown_source": {
+      "message": "Entrée inconnue : {source}."
+    },
+    "no_linked_player": {
+      "message": "Aucun lecteur n’est associé à l’entrée {source}. Choisis-en un dans les options de l’intégration."
+    },
+    "controlled_elsewhere": {
+      "message": "La lecture est commandée par l’appareil qui utilise {service}."
+    }
   }
 }

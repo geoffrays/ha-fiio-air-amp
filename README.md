@@ -1,138 +1,158 @@
 # FiiO AIR AMP for Home Assistant
 
-[Guide en français](README.fr.md)
+[Guide en français](README.fr.md) · [Changelog](CHANGELOG.md)
 
-Local volume, mute and source control for the **FiiO AIR AMP** streaming amplifier. This community
-integration creates one Home Assistant receiver and works without a cloud account.
-The settings form is available in English and French.
+Control the FiiO AIR AMP over your own network: volume, mute, inputs and what is
+playing. No cloud, no account. It also adds a tile to Apple
+Home that shows the current song.
+
+This is an independent project. It is not affiliated with FiiO.
 
 ## What you can do
 
-- Read the current volume, set an absolute level, and adjust it by one hardware step.
-- See changes made on the amplifier or in FiiO Control at the next successful poll
-  (nominally every 15 seconds).
-- Set native mute with `media_player.volume_mute`.
-- Select all seven inputs with `media_player.select_source`. Unknown input codes stay read-only.
-- Read `is_volume_muted`, `source` and `source_list`. Mute and input selection require a valid `muteMode` value of 0 or 1.
-- Inspect the `volume_raw`, `volume_max`, `input_id` and `input_label` attributes.
+| | Home Assistant | Apple Home app | Remote in Control Center |
+| --- | --- | --- | --- |
+| Set the volume with a slider | Yes | No, Apple Home offers none | No |
+| Volume up and down | Yes | No | iPhone volume keys |
+| Mute | Yes | Power button of the tile | Yes |
+| Choose one of seven inputs | Yes | Yes | Left and right |
+| See the title and artist | Yes | Yes, under the name of the tile | No |
+| See the cover | Yes | No | No |
+| Play, pause, next | With moOde or a linked player | No | Yes, with moOde or a linked player |
+| Standby and wake | No known network command | No | No |
 
-Home Assistant displays the percentage of the limit reported by the amplifier.
-For example, 30 out of 90 appears as 33%. **100% requests the full reported
-volume.** Start with a single downward step at a safe listening level.
+The Apple columns describe the [tile of this integration](#apple-home).
 
-**Changing inputs can cancel mute.** Before switching, the client limits the
-volume to one hardware step, or zero when muted. It verifies the level,
-switches input and reapplies mute if needed. **Raise the volume gradually
-afterwards.** Selecting the current input leaves the level unchanged.
-If an operation fails, check volume and mute before retrying.
+## Install
 
-The receiver reports *on* while its control service responds and *unavailable*
-when communication fails. This does not establish whether music is playing.
-Power, standby, transport and EQ control remain unsupported.
+You need Home Assistant 2026.10 or later and a fixed local address for the amplifier.
 
-## Installation
+1. In HACS, add `https://github.com/geoffrays/ha-fiio-air-amp` as a custom
+   repository of type **Integration**, then download **FiiO AIR AMP**.
+   To install by hand, copy `custom_components/fiio_air_amp` to
+   `/config/custom_components/`.
+2. Restart Home Assistant.
+3. Open **Settings → Devices & services → Add integration** and choose **FiiO AIR AMP**.
+4. Enter the IPv4 address of the amplifier. Setup only reads its state.
 
-Use Home Assistant Core 2026.12 or later. Give the amplifier a stable private
-IPv4 address and allow Home Assistant to reach it on TCP 12100. Keep that
-service on your trusted LAN. Do not forward the port from the internet.
+Home Assistant must reach TCP port 12100 on the amplifier. This service has no
+password, so never open it to the Internet.
 
-1. Copy the repository's `custom_components/fiio_air_amp` directory to
-   `/config/custom_components/fiio_air_amp`. Alternatively, when using a hosted copy,
-   add its repository URL to HACS as a custom **Integration** and download it.
-2. Restart Home Assistant Core.
-3. Go to **Settings → Devices & services → Add integration → FiiO AIR AMP**.
-4. Enter the reserved IPv4 address. The setup check reads device state only.
-5. Assign the device to a room and add its media player to a dashboard.
+## Volume safety
 
-To update, back up the component folder, replace it with the new version and
-restart Core. Keep the existing entry and HomeKit pairing. To roll back,
-restore the saved folder and restart Core.
+A small amplifier can be very loud. These options are under
+**FiiO AIR AMP → Configure → Volume and connection**:
 
-## Receiver inputs
+| Option | Default | Effect |
+| --- | --- | --- |
+| Highest level | 90 | No command goes above it. The knob and the infrared remote are not limited. |
+| Largest rise in one gesture | 20 levels | A slider pushed too far stops after 20 levels. Move it again two seconds later to continue. 0 removes the limit. |
+| Levels per press | 1 | For the buttons and the iPhone volume keys. |
+| Restore the volume after an input change | On | The input changes at level 1, then the previous level returns. |
+| Stay connected | Off | Faster updates, but FiiO Control can no longer connect. |
 
-| Display | ID | Default | French |
-| --- | ---: | --- | --- |
-| USB | 1 | USB | USB |
-| OPT | 2 | Optical | Optique |
-| COAX | 3 | Coaxial | Coaxial |
-| LINE | 4 | Line In | Entrée ligne |
-| BT | 6 | Bluetooth | Bluetooth |
-| STREAM | 7 | Streaming | Streaming |
-| LOCAL | 8 | Local playback | Lecture locale |
+Lowering the volume is never limited. The percentage of the player follows the
+scale of the amplifier: 45 out of 90 is 50 %.
 
-Names follow the Home Assistant system language at setup. Use the values of
-`source_list` in automations. The old `IN 2` command still selects Optical.
-ID 5 is excluded. Bluetooth mode may enable discovery. Selecting Local playback
-does not by itself start a file.
+## What is playing
+
+**Streaming, Bluetooth and Local playback.** The integration shows the title,
+artist and album when the amplifier reports them. This comes from the protocol
+of the FiiO K17 and still needs confirmation on the AIR AMP.
+
+**USB, Optical, Coaxial and Line In.** The amplifier only receives sound, so it
+cannot know the title. Tell the integration what is connected:
+
+- **moOde.** Open **Configure → moOde player** and enter its address. The
+  integration reads the library, AirPlay and Spotify Connect. In moOde, turn on
+  **Metadata file** in the system settings: without it, AirPlay and Spotify have
+  no title. Play, pause and next work for the library. AirPlay and Spotify are
+  controlled by the phone that plays.
+- **Anything else.** Open **Configure → Other players** and choose the Home
+  Assistant player connected to that input, such as a television. Its title and
+  cover appear on the FiiO player, which sends it the playback commands.
 
 ## Apple Home
 
-Use [HomeKit accessory mode](https://www.home-assistant.io/integrations/homekit/#accessory-mode)
-with only this receiver selected. Avoid including it in any other bridge.
-After pairing, open **Apple TV Remote** in iPhone Control Center, select
-the FiiO and press the physical volume down button once. Use the speaker button
-on the remote for mute. HomeKit receives the input list for the receiver.
-Control visibility varies by Apple client. Power remains unsupported.
-This integration does not provide AirPlay.
+The integration publishes its own tile. Under the name of the amplifier, it shows
+the current song, or the input when nothing plays.
 
-### When Home shows only a power button
+1. Open **Configure → Apple Home tile** and turn it on.
+2. Open **Configure → Pair with Apple Home** to see the QR code.
+3. In Apple Home, choose **Add Accessory** and scan it.
+4. If you already share the amplifier through a HomeKit Bridge, remove it from that
+   bridge. Otherwise you will see it twice.
 
-The receiver settings may list the inputs even when the main controls show
-no input picker. Look for the active input on the tile. For directional
-navigation, paste the [optional automation](examples/apple-remote.yaml) into
-a new Home Assistant automation in YAML mode. Replace every occurrence of
-`media_player.fiio_air_amp` if needed. Avoid mapping the same keys twice.
-Left selects the previous input and right selects the next, wrapping around.
-Wait four seconds after a switch before pressing again. The automation
-ignores other devices and key presses while running. This requires HomeKit
-to emit `homekit_tv_remote_key_pressed`. If arrow presses do not reach
-Home Assistant, use its native source selector. No extra pairing is required.
+Home Assistant may also offer to add the new accessory to itself. Ignore this
+suggestion. It ends after the pairing.
 
-## Validation and compatibility
+| Control | Effect |
+| --- | --- |
+| Input list | Changes the input. The current one carries the title of the song. |
+| Power button | Mutes, then restores the sound. No standby command is known. |
+| iPhone volume keys, in the Control Center remote | One press each |
+| Left and right in the remote | Previous and next input |
+| Up and down in the remote | Next and previous song |
+| Play and pause in the remote | moOde or the linked player |
 
-Hardware checks covered the identification response `0304`, USB input ID 1,
-a reported maximum of 90, and a one-step round trip via the local protocol.
-The Home Assistant 2026.12.3 entity and configuration form were exercised in
-an isolated process. HomeKit volume actions were observed in Home Assistant.
-If the receiver becomes unavailable, close FiiO Control and wait for the next
-poll. Concurrent connections may prevent the device from answering identification.
-Other firmware may return different values.
-Unknown signatures or incompatible scales are rejected before a volume write.
+Live titles need a home hub, such as a HomePod or an Apple TV. Apple Home draws no
+volume slider for a receiver. This integration adds no fake light or fan to work
+around it.
 
-The client uses short connections and serializes operations. It can reconnect
-up to twice after a connection drop. It never repeats a volume write. If the
-acknowledgement is lost, it checks the actual volume, maximum and input
-on a new connection. If confirmation fails, check the
-physical volume before retrying.
+A [HomeKit Bridge in accessory mode](https://www.home-assistant.io/integrations/homekit/#accessory-mode)
+also works, without the title. Its arrow keys need
+[this automation](examples/apple-remote.yaml), which the tile makes unnecessary.
 
-Run the included tests from the project directory with Python 3.12 or later.
+## Entities
 
-```sh
-python3 -m unittest discover -s tests -v
+| Entity | Enabled | Role |
+| --- | --- | --- |
+| Media player | Yes | Volume, mute, input, what is playing |
+| Volume up, Volume down | Yes | One press each |
+| Equalizer | No | Experimental. Uses the preset codes of the K17. Unavailable if the amplifier does not answer. |
+
+The player also has the attributes `volume_raw`, `volume_max`, `input_id` and
+`input_label`.
+
+## When something goes wrong
+
+- **Unavailable.** The amplifier is off, in standby, away from the network, or
+  used by FiiO Control. It accepts one client at a time.
+- **Command not confirmed.** The integration never repeats a command. It reads
+  the amplifier again and reports a difference. Check the display.
+- **New address.** Use **Reconfigure** in the menu of the integration. Do not
+  delete the entry, so that your entities and the pairing stay.
+- **Reporting a bug.** Attach the diagnostics file. The integration leaves out
+  the addresses and the names of linked players.
+
+## What has been verified
+
+| | Status |
+| --- | --- |
+| Volume, mute and seven inputs | Commands checked on an AIR AMP with firmware 124 and signature `0304` |
+| Connection reuse, limits, volume restored after an input change | Simulator |
+| Apple Home tile | Paired with a HomeKit client over the network, on Home Assistant 2026.12.3. Not yet checked in the Apple Home app |
+| moOde | Replies written from the source code of moOde 10.3.7 |
+| HomeKit Bridge | Real HomeKit accessory code of Home Assistant 2026.12.3, simulated amplifier |
+| Song information and equalizer | Documented for the K17, not confirmed on the AIR AMP |
+
+Research notes, in French: [protocol and firmware](docs/firmware-air-amp.fr.md),
+[standby and wake over Wi-Fi](docs/veille-wifi.fr.md).
+
+## Develop
+
+```bash
+pip install -r requirements_test.txt
+pytest --cov
 ```
 
-The tests use only the standard library and a simulated amplifier on loopback.
-They never contact real audio equipment.
+The tests run a local simulator. They never contact an amplifier.
 
-## Manufacturer documentation
+## Thanks
 
-- [SoC 124 firmware, Wi-Fi protocol and Apple Home volume controls (French)](docs/firmware-air-amp.fr.md)
-- [Network standby tests and K17 firmware comparison (French)](docs/veille-wifi.fr.md)
+The protocol of the K17 was documented by
+[pimeys](https://github.com/pimeys/homeassistant-fiio-k17),
+[benedictjohannes](https://github.com/benedictjohannes/fiio-direct-remote) and
+[homelabsealinsideout](https://github.com/homelabsealinsideout/omarchy-fiio-k17).
 
-FiiO describes [local app control](https://www.fiio.com/newsinfo/1145470.html)
-and [mode switching](https://www.fiio.com/newsinfo/1145463.html).
-The AIR AMP has seven modes and the K17 has eight. We observed and selected all
-seven inputs on the AIR AMP at zero volume. Apple TV Remote mute and unmute
-were verified with HomeKit. Mute and
-source commands use `aa04` and `a607` responses followed by a fresh state check.
-The [hardware guide](https://www.fiio.com/newsinfo/1145465.html) distinguishes
-infrared standby from using the physical switch to cut power.
-
-## Credits
-
-The wire format and read/write command identifiers were informed by
-[pimeys' FiiO K17 protocol research](https://github.com/pimeys/homeassistant-fiio-k17/blob/main/docs/protocol.md).
-The [Omarchy protocol notes](https://github.com/homelabsealinsideout/omarchy-fiio-k17/blob/main/docs/PROTOCOL.md) informed the mute test on the AIR AMP.
-This is an independent AIR AMP implementation with its own client and fixtures.
-See also the [FiiO Control connection guide](https://www.fiio.com/newsinfo/1145470.html).
-This project is unaffiliated with FiiO.
+Released under the [MIT License](LICENSE).

@@ -1,96 +1,319 @@
-"""AIR AMP receiver with native volume, mute and input selection."""
+"""Receiver with volume, mute, inputs and what is playing."""
+
+from datetime import datetime
+from typing import Any
 
 from homeassistant.components.media_player import (
-    MediaPlayerDeviceClass, MediaPlayerEntity, MediaPlayerEntityFeature, MediaPlayerState,
+    DOMAIN as MEDIA_PLAYER_DOMAIN,
+    MediaPlayerDeviceClass,
+    MediaPlayerEntity,
+    MediaPlayerEntityFeature,
+    MediaPlayerState,
+    MediaType,
 )
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.const import ATTR_ENTITY_ID, ATTR_ENTITY_PICTURE
+from homeassistant.core import (
+    Event,
+    EventStateChangedData,
+    HomeAssistant,
+    State,
+    callback,
+)
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.helpers.event import async_track_state_change_event
 
-from . import AmpCoordinator, DOMAIN, NAME
-from .protocol import source_names
+from .const import CONF_LINKED_PLAYERS, DOMAIN
+from .coordinator import AirAmpConfigEntry
+from .entity import AirAmpEntity
+from .moode import MoodeBusyError, MoodeError
+from .protocol import METADATA_SOURCES, Track, source_names
+
+PARALLEL_UPDATES = 0
+
+VOLUME_FEATURES = (
+    MediaPlayerEntityFeature.VOLUME_SET
+    | MediaPlayerEntityFeature.VOLUME_STEP
+    | MediaPlayerEntityFeature.VOLUME_MUTE
+    | MediaPlayerEntityFeature.SELECT_SOURCE
+)
+TRANSPORT_FEATURES = (
+    MediaPlayerEntityFeature.PLAY
+    | MediaPlayerEntityFeature.PAUSE
+    | MediaPlayerEntityFeature.STOP
+    | MediaPlayerEntityFeature.NEXT_TRACK
+    | MediaPlayerEntityFeature.PREVIOUS_TRACK
+)
+LINKED_STATES = {
+    "playing": MediaPlayerState.PLAYING,
+    "paused": MediaPlayerState.PAUSED,
+    "buffering": MediaPlayerState.BUFFERING,
+    "idle": MediaPlayerState.IDLE,
+}
+ACTIVE_STATES = {"playing", "paused", "buffering"}
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry[AmpCoordinator],
+    entry: AirAmpConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
+    """Create the receiver."""
     async_add_entities([Receiver(entry)])
 
 
-class Receiver(CoordinatorEntity[AmpCoordinator], MediaPlayerEntity):
-    """Report connectivity as availability, without guessing playback state."""
+class Receiver(AirAmpEntity, MediaPlayerEntity):
+    """Report connectivity as availability, because standby has no signal."""
 
-    _attr_has_entity_name = True
     _attr_name = None
     _attr_device_class = MediaPlayerDeviceClass.RECEIVER
-    _attr_state = MediaPlayerState.ON
 
-    def __init__(self, entry: ConfigEntry[AmpCoordinator]):
+    def __init__(self, entry: AirAmpConfigEntry) -> None:
+        """Prepare the inputs and their linked players."""
         super().__init__(entry.runtime_data)
-        self._attr_unique_id = entry.entry_id
         self._sources = source_names(self.coordinator.hass.config.language)
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=NAME, manufacturer="FiiO", model="AIR AMP",
+        self._attr_source_list = list(self._sources.values())
+        self._linked: dict[int, str] = {
+            int(code): entity_id
+            for code, entity_id in entry.options.get(CONF_LINKED_PLAYERS, {}).items()
+        }
+        # HomeKit rebuilds the accessory when the features change, so they do
+        # not depend on the current input.
+        self._attr_supported_features = VOLUME_FEATURES
+        if self._linked or self.coordinator.moode.client:
+            self._attr_supported_features |= TRANSPORT_FEATURES
+
+    async def async_added_to_hass(self) -> None:
+        """Follow moOde and the linked players."""
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            self.coordinator.moode.async_add_listener(self.async_write_ha_state)
+        )
+        if self._linked:
+            self.async_on_remove(
+                async_track_state_change_event(
+                    self.hass, set(self._linked.values()), self._linked_changed
+                )
+            )
+
+    @callback
+    def _linked_changed(self, event: Event[EventStateChangedData]) -> None:
+        if event.data["entity_id"] == self._linked_id:
+            self.async_write_ha_state()
+
+    @property
+    def _linked_id(self) -> str | None:
+        return self._linked.get(self.coordinator.data.input_id)
+
+    @property
+    def _linked_state(self) -> State | None:
+        """Return the linked player while it has something to say."""
+        if (entity_id := self._linked_id) is None:
+            return None
+        state = self.hass.states.get(entity_id)
+        return state if state and state.state in LINKED_STATES else None
+
+    @property
+    def _track(self) -> Track | None:
+        """Return the track from moOde, or from the amplifier itself."""
+        coordinator = self.coordinator
+        if coordinator.moode.selected:
+            moode = coordinator.moode
+            return moode.data if moode.last_update_success else None
+        if self._linked_state or coordinator.data.input_id not in METADATA_SOURCES:
+            return None
+        return coordinator.data.track
+
+    def _media(self, attribute: str, native: Any = None) -> Any:
+        linked = None if self.coordinator.moode.selected else self._linked_state
+        if linked is None:
+            return native
+        return (
+            linked.attributes.get(attribute) if linked.state in ACTIVE_STATES else None
         )
 
     @property
+    def state(self) -> MediaPlayerState:
+        """Return playback when known, otherwise that the amplifier answers."""
+        track = self._track
+        if track and track.playing:
+            return MediaPlayerState.PLAYING
+        if track and track.paused:
+            return MediaPlayerState.PAUSED
+        moode = self.coordinator.moode
+        if moode.selected:
+            return (
+                MediaPlayerState.IDLE
+                if moode.last_update_success
+                else MediaPlayerState.ON
+            )
+        if linked := self._linked_state:
+            return LINKED_STATES[linked.state]
+        return MediaPlayerState.ON
+
+    @property
     def volume_level(self) -> float:
-        current = self.coordinator.data
-        return current.volume / current.maximum
+        """Return the level on the scale of the amplifier."""
+        data = self.coordinator.data
+        return data.volume / data.maximum
 
     @property
     def volume_step(self) -> float:
-        return 1 / self.coordinator.data.maximum
-
-    @property
-    def supported_features(self) -> MediaPlayerEntityFeature:
-        features = MediaPlayerEntityFeature.VOLUME_SET | MediaPlayerEntityFeature.VOLUME_STEP
-        if self.coordinator.data.muted is not None:
-            features |= MediaPlayerEntityFeature.VOLUME_MUTE | MediaPlayerEntityFeature.SELECT_SOURCE
-        return features
+        """Return the configured step."""
+        return self.coordinator.volume_step / self.coordinator.data.maximum
 
     @property
     def is_volume_muted(self) -> bool | None:
+        """Return the native mute."""
         return self.coordinator.data.muted
 
     @property
-    def source_list(self) -> list[str]:
-        return list(self._sources.values())
-
-    @property
     def source(self) -> str:
-        state = self.coordinator.data
-        return self._sources.get(state.input_id, state.source)
+        """Return the current input."""
+        data = self.coordinator.data
+        return self._sources.get(data.input_id, data.source)
 
     @property
-    def extra_state_attributes(self):
-        state = self.coordinator.data
-        return {"volume_raw": state.volume, "volume_max": state.maximum,
-                "input_id": state.input_id, "input_label": self.source}
+    def media_content_type(self) -> MediaType | None:
+        """Return music while a title is known."""
+        return MediaType.MUSIC if self.media_title else None
+
+    @property
+    def media_title(self) -> str | None:
+        """Return the title."""
+        return self._media("media_title", self._track and self._track.title)
+
+    @property
+    def media_artist(self) -> str | None:
+        """Return the artist."""
+        return self._media("media_artist", self._track and self._track.artist)
+
+    @property
+    def media_album_name(self) -> str | None:
+        """Return the album."""
+        return self._media("media_album_name", self._track and self._track.album)
+
+    @property
+    def media_duration(self) -> int | None:
+        """Return the duration in seconds."""
+        return self._media("media_duration", self._track and self._track.duration)
+
+    @property
+    def media_position(self) -> int | None:
+        """Return the position reported by the linked player."""
+        return self._media("media_position")
+
+    @property
+    def media_position_updated_at(self) -> datetime | None:
+        """Return when the position was valid."""
+        return self._media("media_position_updated_at")
+
+    @property
+    def app_name(self) -> str | None:
+        """Return the service that plays."""
+        return self._media("app_name", self._track and self._track.service)
+
+    @property
+    def entity_picture(self) -> str | None:
+        """Return the cover through Home Assistant, or the one already there."""
+        return self._media(ATTR_ENTITY_PICTURE, super().entity_picture)
+
+    @property
+    def media_image_url(self) -> str | None:
+        """Return the cover sent by moOde."""
+        return self._track.cover if self._track else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the values shown on the display of the amplifier."""
+        data = self.coordinator.data
+        return {
+            "volume_raw": data.volume,
+            "volume_max": data.maximum,
+            "input_id": data.input_id,
+            "input_label": self.source,
+        }
 
     async def async_set_volume_level(self, volume: float) -> None:
-        await self.coordinator.command(self.coordinator.amp.set_fraction, volume)
+        """Set the volume."""
+        await self.coordinator.async_command(self.coordinator.amp.set_fraction(volume))
 
     async def async_volume_up(self) -> None:
-        await self.coordinator.command(self.coordinator.amp.step, 1)
+        """Raise the volume."""
+        coordinator = self.coordinator
+        await coordinator.async_command(coordinator.amp.step(coordinator.volume_step))
 
     async def async_volume_down(self) -> None:
-        await self.coordinator.command(self.coordinator.amp.step, -1)
+        """Lower the volume."""
+        coordinator = self.coordinator
+        await coordinator.async_command(coordinator.amp.step(-coordinator.volume_step))
 
     async def async_mute_volume(self, mute: bool) -> None:
-        await self.coordinator.command(self.coordinator.amp.set_muted, mute)
+        """Use the native mute."""
+        await self.coordinator.async_command(self.coordinator.amp.set_muted(mute))
 
     async def async_select_source(self, source: str) -> None:
-        if source == "IN 2":  # Preserve 0.2.0 automations without a duplicate entry.
+        """Change the input."""
+        if source == "IN 2":  # Name used by version 0.2.0.
             source = self._sources[2]
         for input_id, label in self._sources.items():
             if source == label:
-                await self.coordinator.command(self.coordinator.amp.select_input, input_id)
+                await self.coordinator.async_command(
+                    self.coordinator.amp.select_input(input_id)
+                )
                 return
-        raise ServiceValidationError("Unsupported AIR AMP source")
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="unknown_source",
+            translation_placeholders={"source": source},
+        )
+
+    async def _transport(self, service: str) -> None:
+        """Send a playback command to the player connected to the input."""
+        moode = self.coordinator.moode
+        if moode.client and moode.selected:
+            try:
+                await moode.client.command(service)
+            except MoodeBusyError as err:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="controlled_elsewhere",
+                    translation_placeholders={"service": str(err)},
+                ) from err
+            except MoodeError as err:
+                raise HomeAssistantError(str(err)) from err
+            await moode.async_refresh()
+            return
+        if (entity_id := self._linked_id) is None:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="no_linked_player",
+                translation_placeholders={"source": self.source},
+            )
+        await self.hass.services.async_call(
+            MEDIA_PLAYER_DOMAIN,
+            service,
+            {ATTR_ENTITY_ID: entity_id},
+            blocking=True,
+            context=self._context,
+        )
+
+    async def async_media_play(self) -> None:
+        """Play."""
+        await self._transport("media_play")
+
+    async def async_media_pause(self) -> None:
+        """Pause."""
+        await self._transport("media_pause")
+
+    async def async_media_stop(self) -> None:
+        """Stop."""
+        await self._transport("media_stop")
+
+    async def async_media_next_track(self) -> None:
+        """Skip to the next track."""
+        await self._transport("media_next_track")
+
+    async def async_media_previous_track(self) -> None:
+        """Return to the previous track."""
+        await self._transport("media_previous_track")

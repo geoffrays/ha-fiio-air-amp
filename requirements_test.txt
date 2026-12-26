@@ -1,0 +1,10 @@
+pytest-homeassistant-custom-component
+HAP-python==5.2.0
+PyQRCode==1.2.1
+PyTurboJPEG
+base36==0.1.1
+fnv-hash-fast
+ha-ffmpeg
+homekit-audio-proxy
+numpy
+ruff

@@ -1,5 +1,5 @@
 alias: FiiO AIR AMP – Sources avec la télécommande Apple
-description: Flèches gauche et droite du FiiO uniquement. Une bascule abaisse le volume.
+description: Flèches gauche et droite du FiiO uniquement. Le volume précédent revient après la bascule.
 mode: single
 max_exceeded: silent
 triggers:

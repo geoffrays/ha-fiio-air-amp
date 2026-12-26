@@ -1,347 +1,369 @@
-"""Loopback-only tests with a simulated AIR AMP. No hardware necessary."""
+"""Client against a simulated amplifier."""
 
 import asyncio
-import importlib.util
 import json
-from pathlib import Path
-import sys
-import unittest
-from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location(
-    "protocol", ROOT / "custom_components/fiio_air_amp/protocol.py"
+import pytest
+
+from custom_components.fiio_air_amp import protocol
+from custom_components.fiio_air_amp.protocol import ProtocolError, Track
+
+VOLUME, MUTE, INPUT, EQUALIZER = "0502", "0716", "0657", "0690"
+
+
+async def test_read_never_writes(amp, simulator) -> None:
+    status = await amp.read()
+    assert (status.volume, status.maximum, status.source) == (30, 90, "USB")
+    assert (status.muted, status.firmware) == (False, "124")
+    assert simulator.writes == []
+
+
+async def test_connection_is_reused_then_released(amp, simulator, monkeypatch) -> None:
+    monkeypatch.setattr(protocol, "IDLE_TIMEOUT", 0.05)
+    await amp.read()
+    await amp.step(1)
+    assert simulator.sessions == 1
+    await asyncio.sleep(0.1)
+    assert simulator._writer is None
+    await amp.read()
+    assert simulator.sessions == 2
+
+
+async def test_keep_connected(amp, simulator, monkeypatch) -> None:
+    monkeypatch.setattr(protocol, "IDLE_TIMEOUT", 0.02)
+    amp.keep_connected = True
+    await amp.read()
+    await asyncio.sleep(0.1)
+    await amp.read()
+    assert simulator.sessions == 1
+
+
+async def test_waits_for_the_amplifier_between_sessions(amp, simulator) -> None:
+    simulator.rest = 0.045
+    await amp.read()
+    amp.close()
+    await amp.read()
+    assert (simulator.sessions, simulator.refused) == (2, 0)
+
+
+async def test_recovers_from_another_client(amp, simulator) -> None:
+    _, writer = await asyncio.open_connection("127.0.0.1", amp.port)
+    await asyncio.sleep(0.01)
+    asyncio.get_running_loop().call_later(0.03, writer.close)
+    assert (await amp.read()).volume == 30
+    assert simulator.refused >= 1
+
+
+async def test_gives_up_after_bounded_attempts(amp, simulator) -> None:
+    await simulator.stop()
+    with pytest.raises(OSError):
+        await amp.step(1)
+
+
+@pytest.mark.parametrize(
+    ("maximum", "volume"), [(91, 1), (0, 0), (90, 99), (90, -1), (90, True)]
 )
-protocol = importlib.util.module_from_spec(spec)
-sys.modules[spec.name] = protocol
-spec.loader.exec_module(protocol)
+async def test_unexpected_scale_blocks_writes(amp, simulator, maximum, volume) -> None:
+    simulator.maximum, simulator.volume = maximum, volume
+    with pytest.raises(ProtocolError):
+        await amp.step(1)
+    assert simulator.writes == []
 
 
-def reply(tag, data):
-    return tag + f"{len(data) + 8:04X}".encode() + data
+async def test_other_device_never_gets_a_write(amp, simulator) -> None:
+    simulator.identity = "0302"
+    with pytest.raises(ProtocolError):
+        await amp.step(1)
+    assert simulator.requests == ["0599"]
 
 
-class ProtocolTest(unittest.IsolatedAsyncioTestCase):
-    async def asyncSetUp(self):
-        self.volume = 30
-        self.maximum = 90
-        self.identity = b"0304"
-        self.input_code = b"0001"
-        self.mute = 0
-        self.commands = []
-        self.mode = "normal"
-        self.writes = []
-        self.errors = []
-        self.tasks = set()
-        self.connections = 0
-        self.server = await asyncio.start_server(self.handle, "127.0.0.1", 0)
-        self.client = protocol.AirAmp("127.0.0.1", self.server.sockets[0].getsockname()[1])
+@pytest.mark.parametrize(
+    "raw", [b"a5010003", b"zzzz0010", b"a501000A{}", b"a501000Bnul"]
+)
+async def test_invalid_frames(amp, simulator, raw) -> None:
+    simulator.raw_status = raw
+    with pytest.raises(ProtocolError):
+        await amp.read()
 
-    async def asyncTearDown(self):
-        self.server.close()
-        await self.server.wait_closed()
-        if self.tasks:
-            await asyncio.wait_for(asyncio.gather(*self.tasks), 2)
-        self.assertEqual(self.errors, [])
 
-    async def handle(self, reader, writer):
-        self.tasks.add(asyncio.current_task())
-        self.connections += 1
-        try:
-            while True:
-                head = await reader.readexactly(8)
-                payload = await reader.readexactly(int(head[4:], 16) - 8)
-                if head == b"0599000c":
-                    if self.mode == "drop_first" and self.connections == 1:
-                        return
-                    response = reply(b"A599", self.identity)
-                elif head == b"05010008":
-                    if self.mode == "bad":
-                        writer.write(b"a5010003")
-                        return
-                    if self.mode == "short":
-                        writer.write(b"a5010052{}")
-                        return
-                    data = json.dumps({"currentVolume": self.volume, "muteMode": self.mute,
-                                       "maxVolume": self.maximum}).encode()
-                    response = reply(b"a60a", b"0010") + reply(b"a501", data)
-                elif head == b"0607000c":
-                    response = reply(b"a607", self.input_code)
-                elif head == b"0502000c":
-                    target = int(payload, 16)
-                    self.commands.append(("volume", target))
-                    self.writes.append(target)
-                    if self.mode != "stale":
-                        self.volume = target
-                    if self.mode in ("disconnect", "lost_write"):
-                        if self.mode == "lost_write":
-                            self.volume = 30
-                        return
-                    response = reply(b"a502", b"0000" if self.mode == "wrong" else payload.upper())
-                elif head == b"0716000c":
-                    self.commands.append(("mute", int(payload, 16)))
-                    if self.mode != "mute_ignored":
-                        self.mute = int(payload, 16)
-                    if self.mode == "lost_mute_ack":
-                        return
-                    response = reply(b"aa04", payload)
-                elif head == b"0657000c":
-                    self.commands.append(("source", int(payload, 16)))
-                    if self.mode != "input_ignored":
-                        self.input_code = payload
-                        self.mute = 0
-                    if self.mode == "lost_input_ack":
-                        return
-                    response = reply(b"aa04", b"0000") + reply(b"a607", payload)
-                else:
-                    self.errors.append(head)
-                    return
-                writer.write(response[:3])
-                await writer.drain()
-                await asyncio.sleep(0)
-                writer.write(response[3:])
-                await writer.drain()
-        except (asyncio.IncompleteReadError, ConnectionError):
-            pass
-        except Exception as exc:
-            self.errors.append(repr(exc))
-        finally:
-            writer.close()
-            self.tasks.discard(asyncio.current_task())
+async def test_absolute_and_relative_levels(amp, simulator) -> None:
+    assert (await amp.step(-1)).volume == 29
+    assert (await amp.step(3)).volume == 32
+    assert (await amp.set_fraction(0.5)).volume == 45
+    assert simulator.writes == [(VOLUME, 29), (VOLUME, 32), (VOLUME, 45)]
 
-    async def test_poll_tracks_external_changes_without_writes(self):
-        self.assertEqual(await self.client.read(), protocol.Status(30, 90, 1, False))
-        self.volume = 31
-        self.input_code = b"0005"
-        state = await self.client.read()
-        self.assertEqual((state.volume, state.source), (31, "#5"))
-        self.assertEqual(self.writes, [])
 
-    async def test_one_step_and_set_level(self):
-        self.assertEqual((await self.client.step(-1)).volume, 29)
-        self.assertEqual((await self.client.step(1)).volume, 30)
-        self.assertEqual((await self.client.set_fraction(0.5)).volume, 45)
-        self.assertEqual(self.writes, [29, 30, 45])
+async def test_step_uses_the_level_of_the_amplifier(amp, simulator) -> None:
+    await amp.read()
+    simulator.volume = 11
+    assert (await amp.step(1)).volume == 12
 
-    async def test_step_is_based_on_current_device_volume(self):
-        await self.client.read()
-        self.volume = 11
-        await self.client.step(1)
-        self.assertEqual(self.writes, [12])
 
-    async def test_no_write_at_limits(self):
-        self.volume = 0
-        await self.client.step(-1)
-        self.volume = self.maximum
-        await self.client.step(1)
-        self.assertEqual(self.writes, [])
+async def test_no_write_at_the_ends(amp, simulator) -> None:
+    simulator.volume = 0
+    await amp.step(-1)
+    simulator.volume = 90
+    await amp.step(1)
+    assert simulator.writes == []
 
-    async def test_invalid_fraction(self):
-        for value in (float("nan"), -0.01, 1.01, float("inf")):
-            with self.assertRaises(ValueError):
-                await self.client.set_fraction(value)
-        self.assertEqual(self.writes, [])
 
-    async def test_unrecognized_device_never_gets_a_write(self):
-        self.identity = b"0000"
-        with self.assertRaises(protocol.ProtocolError):
-            await self.client.step(1)
-        self.assertEqual(self.writes, [])
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), -0.01, 1.01])
+async def test_invalid_fraction(amp, value) -> None:
+    with pytest.raises(ValueError):
+        await amp.set_fraction(value)
 
-    async def test_unexpected_scale_or_volume(self):
-        for self.maximum, self.volume in [(91, 1), (0, 0), (90, 99), (90, -1), (90, True)]:
-            with self.assertRaises(protocol.ProtocolError):
-                await self.client.step(1)
-        self.assertEqual(self.writes, [])
 
-    async def test_bad_frame(self):
-        self.mode = "bad"
-        with self.assertRaises(protocol.ProtocolError):
-            await self.client.read()
+async def test_invalid_requests_never_connect(amp, simulator) -> None:
+    for call in (
+        amp.select_input(5),
+        amp.select_input(True),
+        amp.set_muted("off"),
+        amp.step(0),
+        amp.step(11),
+        amp.set_level(-1),
+        amp.set_equalizer(0x42),
+    ):
+        with pytest.raises(ValueError):
+            await call
+    assert simulator.sessions == 0
 
-    async def test_truncated_reply(self):
-        self.mode = "short"
-        with self.assertRaises(EOFError):
-            await self.client.step(1)
-        self.assertEqual(self.writes, [])
 
-    async def test_no_replay_after_lost_ack(self):
-        self.mode = "disconnect"
-        state = await self.client.step(1)
-        self.assertEqual(state.volume, 31)
-        self.assertEqual(self.connections, 2)
-        self.assertEqual(self.writes, [31])
+async def test_limit_applies_to_every_command(amp, simulator) -> None:
+    amp.max_level = 40
+    assert (await amp.set_level(90)).volume == 40
+    assert (await amp.step(5)).volume == 40
+    assert simulator.writes == [(VOLUME, 40)]
 
-    async def test_unconfirmed_write_is_not_replayed(self):
-        self.mode = "lost_write"
-        with self.assertRaises(protocol.ProtocolError):
-            await self.client.step(1)
-        self.assertEqual(self.connections, 2)
-        self.assertEqual(self.writes, [31])
 
-    async def test_early_eof_reopens_for_poll(self):
-        self.mode = "drop_first"
-        self.assertEqual((await self.client.read()).volume, 30)
-        self.assertEqual(self.connections, 2)
-        self.assertEqual(self.writes, [])
+async def test_level_above_limit_can_only_go_down(amp, simulator) -> None:
+    amp.max_level = 40
+    simulator.volume = 70
+    assert (await amp.step(1)).volume == 70
+    assert (await amp.set_level(60)).volume == 60
+    assert (await amp.step(-1)).volume == 59
 
-    async def test_reset_before_third_command_reloads_volume(self):
-        await self.client.step(-1)
-        await self.client.step(1)
-        original = protocol._read_state
-        async def reset_once(*args):
-            if self.connections == 3:
-                self.volume = 24
-                raise ConnectionResetError(104, "Connection reset by peer")
-            return await original(*args)
-        with patch.object(protocol, "_read_state", reset_once):
-            state = await self.client.step(1)
-        self.assertEqual(state.volume, 25)
-        self.assertEqual(self.writes, [29, 30, 25])
 
-    async def test_reset_after_write_does_not_repeat_step(self):
-        original = protocol._read_state
-        async def reset_during_verification(*args):
-            if self.writes and self.connections == 1:
-                raise ConnectionResetError(104, "Connection reset by peer")
-            return await original(*args)
-        with patch.object(protocol, "_read_state", reset_during_verification):
-            state = await self.client.step(-1)
-        self.assertEqual(state.volume, 29)
-        self.assertEqual(self.writes, [29])
+async def test_rise_is_limited_for_a_whole_gesture(amp, simulator) -> None:
+    amp.max_rise = 20
+    for target in (60, 80, 90):
+        await amp.set_level(target)
+    assert simulator.volume == 50
+    amp._gesture = (amp._gesture[0] - 10, amp._gesture[1])
+    assert (await amp.set_level(90)).volume == 70
 
-    async def test_persistent_reset_has_bounded_retries(self):
-        with patch.object(protocol, "_read_state", side_effect=ConnectionResetError):
-            with self.assertRaises(ConnectionResetError):
-                await self.client.step(1)
-        self.assertEqual(self.connections, 3)
-        self.assertEqual(self.writes, [])
 
-    async def test_wrong_ack(self):
-        self.mode = "wrong"
-        with self.assertRaises(protocol.ProtocolError):
-            await self.client.step(1)
-        self.assertEqual(self.writes, [31])
+async def test_lowering_is_never_limited(amp, simulator) -> None:
+    amp.max_rise = 5
+    simulator.volume = 90
+    assert (await amp.set_level(3)).volume == 3
 
-    async def test_stale_readback(self):
-        self.mode = "stale"
-        with self.assertRaises(protocol.ProtocolError):
-            await self.client.step(-1)
-        self.assertEqual(self.writes, [29])
 
-    async def test_serializes_parallel_steps(self):
-        await asyncio.gather(self.client.step(1), self.client.step(1))
-        self.assertEqual(self.writes, [31, 32])
+async def test_slider_keeps_only_the_last_position(amp, simulator) -> None:
+    results = await asyncio.gather(*(amp.set_level(v) for v in (31, 32, 33, 34, 28)))
+    assert results[:4] == [None] * 4
+    assert simulator.writes == [(VOLUME, 28)]
 
-    async def test_recovers_from_refusal_before_any_write(self):
-        connect = asyncio.open_connection
-        attempts = 0
 
-        async def open_once(*args):
-            nonlocal attempts
-            attempts += 1
-            if attempts == 1:
-                raise ConnectionRefusedError
-            return await connect(*args)
+async def test_presses_are_grouped(amp, simulator) -> None:
+    await asyncio.gather(*(amp.step(1) for _ in range(5)))
+    assert simulator.writes == [(VOLUME, 35)]
 
-        with patch.object(asyncio, "open_connection", open_once):
-            result = await self.client.step(-1)
-        self.assertEqual(result.volume, 29)
-        self.assertEqual(attempts, 2)
-        self.assertEqual(self.writes, [29])
 
-    async def test_native_mute_and_unmute_leave_volume_alone(self):
-        self.assertTrue((await self.client.set_muted(True)).muted)
-        self.assertTrue((await self.client.set_muted(True)).muted)
-        self.assertFalse((await self.client.set_muted(False)).muted)
-        self.assertEqual(self.volume, 30)
-        self.assertEqual(self.commands, [("mute", 1), ("mute", 0)])
+async def test_late_presses_do_not_raise_the_volume(
+    amp, simulator, monkeypatch
+) -> None:
+    monkeypatch.setattr(protocol, "STEP_MAX_AGE", 0.02)
+    async with amp._lock:
+        late = asyncio.gather(amp.step(1), amp.step(1))
+        await asyncio.sleep(0.05)
+    await late
+    assert simulator.writes == []
+    async with amp._lock:
+        late = asyncio.gather(amp.step(-1), amp.step(-1))
+        await asyncio.sleep(0.05)
+    await late
+    assert simulator.volume == 28
 
-    async def test_unknown_mute_status_disables_new_writes(self):
-        for value in (None, "0", 3, True):
-            self.mute = value
-            self.assertIsNone((await self.client.read()).muted)
-            with self.assertRaises(protocol.ProtocolError):
-                await self.client.set_muted(False)
-            with self.assertRaises(protocol.ProtocolError):
-                await self.client.select_input(2)
-        self.assertEqual(self.commands, [])
 
-    async def test_invalid_requests_never_connect(self):
-        for invalid in (5, 9, 0, True, "USB"):
-            with self.assertRaises(ValueError):
-                await self.client.select_input(invalid)
-        with self.assertRaises(ValueError):
-            await self.client.set_muted("off")
-        self.assertEqual(self.connections, 0)
+async def test_long_press_stops_on_release(amp, simulator) -> None:
+    """Ten presses with a slow amplifier must not continue afterwards."""
+    simulator.rest = 0.045
+    await amp.read()
+    amp.close()
 
-    async def test_mute_ack_is_not_enough(self):
-        self.mode = "mute_ignored"
-        with self.assertRaises(protocol.ProtocolError):
-            await self.client.set_muted(True)
-        self.assertEqual(self.commands, [("mute", 1)])
+    async def press(index: int) -> None:
+        await asyncio.sleep(index * 0.005)
+        await amp.step(1)
 
-    async def test_mute_lost_ack_verified_without_replay(self):
-        self.mode = "lost_mute_ack"
-        self.assertTrue((await self.client.set_muted(True)).muted)
-        self.assertEqual(self.commands, [("mute", 1)])
+    await asyncio.gather(*(press(i) for i in range(10)))
+    assert simulator.volume == 40
+    assert len(simulator.writes) <= 4
 
-    def test_localized_labels_keep_hardware_order(self):
-        names = protocol.source_names("fr-FR")
-        self.assertEqual(list(names), [1, 2, 3, 4, 6, 7, 8])
-        self.assertEqual(list(names.values()), [
-            "USB", "Optique", "Coaxial", "Entrée ligne", "Bluetooth", "Streaming", "Lecture locale"
-        ])
-        self.assertEqual(protocol.source_names("en")[2], "Optical")
-        self.assertEqual(protocol.source_names("fr"), names)
 
-    async def test_seven_sources_round_trip_at_zero(self):
-        self.volume = 0
-        for code, name in [(2, "Optical"), (3, "Coaxial"), (4, "Line In"),
-                           (6, "Bluetooth"), (7, "Streaming"), (8, "Local playback"), (1, "USB")]:
-            with self.subTest(code=code):
-                self.client._switch_after = 0
-                state = await self.client.select_input(code)
-                self.assertEqual((state.source, state.volume), (name, 0))
-                self.assertEqual(self.commands, [("source", code)])
-                self.commands.clear()
+@pytest.mark.parametrize("command", [VOLUME, MUTE, INPUT])
+async def test_lost_reply_is_checked_without_repeating(amp, simulator, command) -> None:
+    simulator.volume = 1
+    simulator.faults[command] = "drop_after"
+    if command == VOLUME:
+        assert (await amp.step(1)).volume == 2
+    elif command == MUTE:
+        assert (await amp.set_muted(True)).muted
+    else:
+        assert (await amp.select_input(2)).input_id == 2
+    assert len(simulator.writes) == 1
 
-    async def test_input_switch_reduces_before_changing(self):
-        result = await self.client.select_input(2)
-        self.assertEqual(self.commands, [("volume", 1), ("source", 2)])
-        self.assertEqual((result.source, result.volume, result.muted), ("Optical", 1, False))
 
-    async def test_input_switch_while_muted(self):
-        self.mute = 1
-        self.input_code = b"0002"
-        result = await self.client.select_input(1)
-        self.assertEqual(self.commands, [("volume", 0), ("source", 1), ("mute", 1)])
-        self.assertEqual((result.source, result.volume, result.muted), ("USB", 0, True))
-        self.assertEqual(self.connections, 1)
+@pytest.mark.parametrize("command", [VOLUME, MUTE, INPUT, EQUALIZER])
+async def test_ignored_command_is_reported_once(amp, simulator, command) -> None:
+    simulator.volume, simulator.equalizer = 1, 0xFF
+    simulator.faults[command] = "ignore"
+    call = {
+        VOLUME: lambda: amp.step(1),
+        MUTE: lambda: amp.set_muted(True),
+        INPUT: lambda: amp.select_input(2),
+        EQUALIZER: lambda: amp.set_equalizer(1),
+    }[command]
+    with pytest.raises(ProtocolError):
+        await call()
+    assert len(simulator.writes) == 1
 
-    async def test_same_input_keeps_volume_and_mute(self):
-        self.mute = 1
-        self.assertEqual(await self.client.select_input(1), protocol.Status(30, 90, 1, True))
-        self.assertEqual(self.commands, [])
 
-    async def test_switch_never_increases_zero_volume(self):
-        self.volume = 0
-        await self.client.select_input(2)
-        self.assertEqual(self.commands, [("source", 2)])
+async def test_drop_before_status_is_retried(amp, simulator) -> None:
+    simulator.faults["0501"] = "drop_before"
+    assert (await amp.step(1)).volume == 31
+    assert simulator.sessions == 2
 
-    async def test_no_switch_after_failed_attenuation(self):
-        self.mode = "stale"
-        with self.assertRaises(protocol.ProtocolError):
-            await self.client.select_input(2)
-        self.assertEqual(self.commands, [("volume", 1)])
 
-    async def test_lost_input_ack_rechecks_without_replay(self):
-        self.mode = "lost_input_ack"
-        self.assertEqual((await self.client.select_input(2)).input_id, 2)
-        self.assertEqual(self.commands, [("volume", 1), ("source", 2)])
+async def test_native_mute_keeps_the_volume(amp, simulator) -> None:
+    assert (await amp.set_muted(True)).muted
+    assert (await amp.set_muted(True)).muted
+    assert not (await amp.set_muted(False)).muted
+    assert simulator.writes == [(MUTE, 1), (MUTE, 0)]
+    assert simulator.volume == 30
 
-    async def test_reject_input_ack_without_state_change(self):
-        self.mode = "input_ignored"
-        with self.assertRaises(protocol.ProtocolError):
-            await self.client.select_input(2)
-        self.assertEqual(self.commands, [("volume", 1), ("source", 2)])
+
+@pytest.mark.parametrize("value", [None, "0", 3, True])
+async def test_unknown_mute_blocks_mute_and_input(amp, simulator, value) -> None:
+    simulator.mute = value
+    assert (await amp.read()).muted is None
+    for call in (amp.set_muted(False), amp.select_input(2)):
+        with pytest.raises(ProtocolError):
+            await call
+    assert simulator.writes == []
+
+
+async def test_input_change_is_quiet_then_restores(amp, simulator) -> None:
+    status = await amp.select_input(2)
+    assert (status.input_id, status.volume, status.muted) == (2, 30, False)
+    assert simulator.writes == [(VOLUME, 1), (INPUT, 2), (VOLUME, 30)]
+
+
+async def test_input_change_can_stay_quiet(amp, simulator) -> None:
+    amp.restore_level = False
+    assert (await amp.select_input(2)).volume == 1
+
+
+async def test_restored_level_respects_the_limit(amp, simulator) -> None:
+    amp.max_level = 25
+    assert (await amp.select_input(2)).volume == 25
+
+
+async def test_input_change_while_muted_stays_muted(amp, simulator) -> None:
+    simulator.mute = 1
+    status = await amp.select_input(7)
+    assert (status.muted, status.volume) == (True, 0)
+    assert simulator.writes == [(VOLUME, 0), (INPUT, 7), (MUTE, 1)]
+    status = await amp.set_muted(False)
+    assert (status.muted, status.volume) == (False, 30)
+
+
+async def test_same_input_changes_nothing(amp, simulator) -> None:
+    simulator.mute = 1
+    await amp.select_input(1)
+    assert simulator.writes == []
+
+
+async def test_no_input_change_without_attenuation(amp, simulator) -> None:
+    simulator.faults[VOLUME] = "ignore"
+    with pytest.raises(ProtocolError):
+        await amp.select_input(2)
+    assert simulator.writes == [(VOLUME, 1)]
+
+
+async def test_unexpected_loud_input_is_reported(amp, simulator) -> None:
+    simulator.faults[INPUT] = "loud"
+    with pytest.raises(ProtocolError):
+        await amp.select_input(2)
+
+
+async def test_every_input(amp, simulator, monkeypatch) -> None:
+    monkeypatch.setattr(protocol, "SWITCH_INTERVAL", 0)
+    for code in (2, 3, 4, 6, 7, 8, 1):
+        assert (await amp.select_input(code)).input_id == code
+
+
+async def test_notifications_are_published(amp, simulator) -> None:
+    seen = []
+    amp.listener = seen.append
+    await amp.read()
+    simulator.push("a502", "0021")
+    simulator.push("aa04", "0001")
+    simulator.push("a607", "0008")
+    simulator.push("a502", "zzzz")
+    simulator.push("a103", "000003E8")
+    await asyncio.sleep(0.02)
+    assert (seen[-1].volume, seen[-1].muted, seen[-1].input_id) == (33, True, 8)
+
+
+async def test_song_nested_as_text(amp, simulator) -> None:
+    simulator.input = 7
+    song = {
+        "song_name": "Peg",
+        "song_artist_name": "Steely Dan",
+        "song_album_name": "",
+        "song_duration_time": 237000,
+    }
+    simulator.track = {"song": json.dumps(song), "state": 1, "work_mode": "ROON"}
+    status = await amp.read()
+    assert status.track == Track("Peg", "Steely Dan", None, 237.0, True, "ROON")
+    await amp.select_input(1)
+    assert amp.state.track is None
+
+
+@pytest.mark.parametrize("payload", [b"{", b"[]", b'{"song":"{"}', b'{"song":[1]}'])
+def test_unusable_song(payload) -> None:
+    assert protocol._parse_track(payload) is None
+
+
+async def test_silent_optional_reads_stop(amp, simulator) -> None:
+    simulator.input = 7
+    for _ in range(4):
+        await amp.read()
+    assert simulator.requests.count("0202") == 2
+    assert simulator.sessions == 1
+
+
+async def test_no_song_request_on_cable_inputs(amp, simulator) -> None:
+    await amp.read()
+    assert "0202" not in simulator.requests
+
+
+async def test_equalizer(amp, simulator) -> None:
+    amp.read_equalizer = True
+    assert (await amp.read()).equalizer is None
+    simulator.equalizer = 0xFF
+    assert (await amp.read()).equalizer == 0xFF
+    assert (await amp.set_equalizer(0xA1)).equalizer == 0xA1
+
+
+def test_names_follow_the_panel() -> None:
+    assert list(protocol.source_names("fr-FR").values()) == [
+        "USB",
+        "Optique",
+        "Coaxial",
+        "Entrée ligne",
+        "Bluetooth",
+        "Streaming",
+        "Lecture locale",
+    ]
+    assert protocol.source_names("en")[2] == "Optical"

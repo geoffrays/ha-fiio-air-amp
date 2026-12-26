@@ -3,13 +3,15 @@
 [English guide](README.md)
 
 Cette intégration communautaire crée un récepteur audio dans Home Assistant.
-Elle pilote le volume sur le réseau local, sans compte cloud.
+Elle pilote le volume, la sourdine et la source sur le réseau local, sans compte cloud.
 
 ## Fonctions
 
 - Lire et régler le volume, ou monter et descendre d’un cran.
 - Retrouver les changements effectués sur l’ampli ou dans FiiO Control lors de la prochaine lecture réussie, prévue toutes les 15 secondes.
-- Afficher l’entrée active. L’entrée USB est identifiée. Les autres entrées conservent leur numéro jusqu’à vérification.
+- Activer ou désactiver la sourdine native avec `media_player.volume_mute`.
+- Choisir `USB` ou `IN 2` avec `media_player.select_source`. Les autres entrées restent en lecture seule et affichent leur numéro.
+- Lire `is_volume_muted`, `source` et `source_list`. La sourdine et la sélection dépendent de la présence du champ `muteMode` à 0 ou 1.
 - Consulter les attributs `volume_raw`, `volume_max`, `input_id` et `input_label`.
 
 **Attention au volume.** Home Assistant affiche un pourcentage du maximum
@@ -17,10 +19,16 @@ indiqué par l’ampli. Un volume de 30 sur 90 s’affiche à 33 %. Régler le
 curseur à 100 % demande le maximum. Pour un premier essai, commence à faible
 volume et descends d’un cran.
 
+**Changement de source.** L’ampli testé désactive la sourdine à la bascule.
+Avant de basculer, le client réduit le volume à 1 au maximum, ou à 0 si le
+son était coupé. Il vérifie le niveau, change de source puis réactive la
+sourdine si nécessaire. **Remonte ensuite progressivement le volume.** Une
+sélection de la source déjà active laisse le niveau intact. Si une étape
+échoue, vérifie le niveau et la sourdine avant de réessayer.
+
 L’état « allumé » signifie que le service de commande répond. Une perte de
 communication rend le lecteur indisponible. Le lecteur ne déduit ni la lecture
-audio ni la veille. Cette version ne commande pas l’alimentation, la sourdine,
-le choix de la source, la lecture ou l’égaliseur.
+audio ni la veille. Cette version ne commande pas l’alimentation, la lecture ou l’égaliseur.
 
 ## Installation
 
@@ -36,8 +44,10 @@ Garde ce port sur le réseau de confiance, sans redirection depuis Internet.
 4. Indique l’adresse IPv4 de l’ampli. L’ajout vérifie son état en lecture seule.
 5. Classe l’appareil dans sa pièce puis ajoute son lecteur multimédia au tableau de bord.
 
-Pour revenir en arrière, supprime l’entrée de l’intégration, retire le composant
-avec HACS ou son dossier, puis redémarre Core.
+Pour la mise à jour, sauvegarde le dossier du composant, remplace-le par
+celui de la nouvelle version, puis redémarre Core. Conserve l’entrée existante
+et le jumelage HomeKit. Pour revenir en arrière, restaure le dossier sauvegardé
+et redémarre Core.
 
 ## Apple Maison
 
@@ -46,9 +56,10 @@ en mode accessoire individuel, avec le seul lecteur FiiO. Évite de l’inclure
 dans un second pont. Une fois le jumelage terminé, ouvre **Télécommande Apple TV**
 dans le Centre de contrôle de l’iPhone. Sélectionne le FiiO en haut et utilise
 les boutons de volume physiques de l’iPhone. Commence par un appui sur Volume −.
-La tuile de Maison peut afficher uniquement un bouton d’alimentation.
-Les commandes d’alimentation et de sourdine visibles dans les interfaces Apple
-sont sans effet avec cette version. L’intégration ne fournit pas AirPlay.
+Utilise le bouton haut-parleur de la télécommande pour la sourdine.
+La liste des entrées est transmise par HomeKit à la fiche du récepteur.
+Les contrôles visibles dépendent de la version du client Apple.
+Le bouton d’alimentation reste sans effet. L’intégration ne fournit pas AirPlay.
 
 ## Vérifications
 
@@ -56,9 +67,10 @@ Le protocole a été testé sur un AIR AMP répondant avec la signature `0304`, 
 entrée USB numérotée 1 et une limite de 90. L’ampli a confirmé une baisse d’un
 cran et le retour au niveau précédent. Le lecteur et le formulaire ont été
 vérifiés dans un processus isolé avec Home Assistant 2026.12.3.
-La transmission des ordres de volume par HomeKit jusqu’à Home Assistant a été
-observée. Le fonctionnement prolongé et la coexistence avec FiiO Control
-restent à valider. Un appareil inconnu ou une plage de volume incompatible bloque la commande.
+Home Assistant a reçu les ordres de volume de HomeKit.
+Si le lecteur devient indisponible, ferme FiiO Control et laisse passer un
+cycle de lecture. Des connexions concurrentes peuvent empêcher la réponse
+d’identification. Un appareil inconnu ou une plage de volume incompatible bloque la commande.
 
 Les opérations se font l’une après l’autre. En cas de coupure, le client peut
 rétablir la connexion deux fois. Une commande de volume déjà envoyée ne sera
@@ -70,13 +82,14 @@ vérifie le volume physique avant de réessayer.
 
 FiiO décrit le [contrôle sur le réseau local](https://www.fiio.com/newsinfo/1145470.html)
 et le [choix du mode dans son application](https://www.fiio.com/newsinfo/1145463.html).
-L’AIR AMP a sept modes, le K17 en a huit. Seul le numéro de l’entrée USB a
-été vérifié sur l’AIR AMP. Le champ `muteMode` figure dans sa réponse,
-mais sa signification et la commande de sourdine restent à confirmer.
+L’AIR AMP a sept modes, le K17 en a huit. Les numéros 1 et 2 ont été testés
+sur l’AIR AMP. Le nom physique de l’entrée 2 reste à confirmer. Les réponses
+`aa04` et `a607` sont complétées par une relecture de l’état réel.
 Le [guide du constructeur](https://www.fiio.com/newsinfo/1145465.html)
 distingue la veille par télécommande infrarouge de la coupure de courant
 par l’interrupteur physique.
 
 Les tests du [guide anglais](README.md) utilisent un simulateur local.
 Le protocole s’appuie sur les [travaux de pimeys sur le K17](https://github.com/pimeys/homeassistant-fiio-k17/blob/main/docs/protocol.md).
+La [piste de sourdine du projet Omarchy](https://github.com/homelabsealinsideout/omarchy-fiio-k17/blob/main/docs/PROTOCOL.md) a été vérifiée sur l’AIR AMP.
 Ce projet indépendant n’est pas affilié à FiiO.

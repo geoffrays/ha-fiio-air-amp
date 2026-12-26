@@ -33,15 +33,18 @@ class AmpCoordinator(DataUpdateCoordinator[Status]):
         except COMMUNICATION_ERRORS as exc:
             raise UpdateFailed(f"Cannot read AIR AMP status ({type(exc).__name__})") from exc
 
-    async def change_volume(self, *, fraction=None, delta=0):
+    async def command(self, operation, value) -> None:
+        """Publish the confirmed state, even after a partially completed switch."""
         try:
-            if fraction is None:
-                state = await self.amp.step(delta)
-            else:
-                state = await self.amp.set_fraction(fraction)
+            state = await operation(value)
         except COMMUNICATION_ERRORS as exc:
-            self.async_set_update_error(exc)
-            raise HomeAssistantError("AIR AMP volume could not be verified") from exc
+            try:
+                self.async_set_updated_data(await self.amp.read())
+            except COMMUNICATION_ERRORS as refresh_error:
+                self.async_set_update_error(refresh_error)
+            raise HomeAssistantError(
+                f"AIR AMP {operation.__name__} could not be verified. Check the amplifier."
+            ) from exc
         self.async_set_updated_data(state)
 
 

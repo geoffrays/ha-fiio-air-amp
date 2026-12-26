@@ -27,6 +27,8 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
         self.maximum = 90
         self.identity = b"0304"
         self.input_code = b"0001"
+        self.mute = 0
+        self.commands = []
         self.mode = "normal"
         self.writes = []
         self.errors = []
@@ -60,13 +62,14 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
                     if self.mode == "short":
                         writer.write(b"a5010052{}")
                         return
-                    data = json.dumps({"currentVolume": self.volume,
+                    data = json.dumps({"currentVolume": self.volume, "muteMode": self.mute,
                                        "maxVolume": self.maximum}).encode()
                     response = reply(b"a60a", b"0010") + reply(b"a501", data)
                 elif head == b"0607000c":
                     response = reply(b"a607", self.input_code)
                 elif head == b"0502000c":
                     target = int(payload, 16)
+                    self.commands.append(("volume", target))
                     self.writes.append(target)
                     if self.mode != "stale":
                         self.volume = target
@@ -75,6 +78,21 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
                             self.volume = 30
                         return
                     response = reply(b"a502", b"0000" if self.mode == "wrong" else payload.upper())
+                elif head == b"0716000c":
+                    self.commands.append(("mute", int(payload, 16)))
+                    if self.mode != "mute_ignored":
+                        self.mute = int(payload, 16)
+                    if self.mode == "lost_mute_ack":
+                        return
+                    response = reply(b"aa04", payload)
+                elif head == b"0657000c":
+                    self.commands.append(("source", int(payload, 16)))
+                    if self.mode != "input_ignored":
+                        self.input_code = payload
+                        self.mute = 0
+                    if self.mode == "lost_input_ack":
+                        return
+                    response = reply(b"aa04", b"0000") + reply(b"a607", payload)
                 else:
                     self.errors.append(head)
                     return
@@ -92,7 +110,7 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
             self.tasks.discard(asyncio.current_task())
 
     async def test_poll_tracks_external_changes_without_writes(self):
-        self.assertEqual(await self.client.read(), protocol.Status(30, 90, 1))
+        self.assertEqual(await self.client.read(), protocol.Status(30, 90, 1, False))
         self.volume = 31
         self.input_code = b"0007"
         state = await self.client.read()
@@ -231,3 +249,79 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.volume, 29)
         self.assertEqual(attempts, 2)
         self.assertEqual(self.writes, [29])
+
+    async def test_native_mute_and_unmute_leave_volume_alone(self):
+        self.assertTrue((await self.client.set_muted(True)).muted)
+        self.assertTrue((await self.client.set_muted(True)).muted)
+        self.assertFalse((await self.client.set_muted(False)).muted)
+        self.assertEqual(self.volume, 30)
+        self.assertEqual(self.commands, [("mute", 1), ("mute", 0)])
+
+    async def test_unknown_mute_status_disables_new_writes(self):
+        for value in (None, "0", 3, True):
+            self.mute = value
+            self.assertIsNone((await self.client.read()).muted)
+            with self.assertRaises(protocol.ProtocolError):
+                await self.client.set_muted(False)
+            with self.assertRaises(protocol.ProtocolError):
+                await self.client.select_input(2)
+        self.assertEqual(self.commands, [])
+
+    async def test_invalid_requests_never_connect(self):
+        for invalid in (3, 0, True, "USB"):
+            with self.assertRaises(ValueError):
+                await self.client.select_input(invalid)
+        with self.assertRaises(ValueError):
+            await self.client.set_muted("off")
+        self.assertEqual(self.connections, 0)
+
+    async def test_mute_ack_is_not_enough(self):
+        self.mode = "mute_ignored"
+        with self.assertRaises(protocol.ProtocolError):
+            await self.client.set_muted(True)
+        self.assertEqual(self.commands, [("mute", 1)])
+
+    async def test_mute_lost_ack_verified_without_replay(self):
+        self.mode = "lost_mute_ack"
+        self.assertTrue((await self.client.set_muted(True)).muted)
+        self.assertEqual(self.commands, [("mute", 1)])
+
+    async def test_input_switch_reduces_before_changing(self):
+        result = await self.client.select_input(2)
+        self.assertEqual(self.commands, [("volume", 1), ("source", 2)])
+        self.assertEqual((result.source, result.volume, result.muted), ("IN 2", 1, False))
+
+    async def test_input_switch_while_muted(self):
+        self.mute = 1
+        self.input_code = b"0002"
+        result = await self.client.select_input(1)
+        self.assertEqual(self.commands, [("volume", 0), ("source", 1), ("mute", 1)])
+        self.assertEqual((result.source, result.volume, result.muted), ("USB", 0, True))
+        self.assertEqual(self.connections, 1)
+
+    async def test_same_input_keeps_volume_and_mute(self):
+        self.mute = 1
+        self.assertEqual(await self.client.select_input(1), protocol.Status(30, 90, 1, True))
+        self.assertEqual(self.commands, [])
+
+    async def test_switch_never_increases_zero_volume(self):
+        self.volume = 0
+        await self.client.select_input(2)
+        self.assertEqual(self.commands, [("source", 2)])
+
+    async def test_no_switch_after_failed_attenuation(self):
+        self.mode = "stale"
+        with self.assertRaises(protocol.ProtocolError):
+            await self.client.select_input(2)
+        self.assertEqual(self.commands, [("volume", 1)])
+
+    async def test_lost_input_ack_rechecks_without_replay(self):
+        self.mode = "lost_input_ack"
+        self.assertEqual((await self.client.select_input(2)).input_id, 2)
+        self.assertEqual(self.commands, [("volume", 1), ("source", 2)])
+
+    async def test_reject_input_ack_without_state_change(self):
+        self.mode = "input_ignored"
+        with self.assertRaises(protocol.ProtocolError):
+            await self.client.select_input(2)
+        self.assertEqual(self.commands, [("volume", 1), ("source", 2)])

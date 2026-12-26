@@ -12,7 +12,7 @@ The settings form is available in English and French.
 - See changes made on the amplifier or in FiiO Control at the next successful poll
   (nominally every 15 seconds).
 - Set native mute with `media_player.volume_mute`.
-- Select `USB` or `IN 2` with `media_player.select_source`. Other inputs show their numeric ID and remain read-only.
+- Select all seven inputs with `media_player.select_source`. Unknown input codes stay read-only.
 - Read `is_volume_muted`, `source` and `source_list`. Mute and input selection require a valid `muteMode` value of 0 or 1.
 - Inspect the `volume_raw`, `volume_max`, `input_id` and `input_label` attributes.
 
@@ -48,6 +48,23 @@ To update, back up the component folder, replace it with the new version and
 restart Core. Keep the existing entry and HomeKit pairing. To roll back,
 restore the saved folder and restart Core.
 
+## Receiver inputs
+
+| Display | ID | Default | French |
+| --- | ---: | --- | --- |
+| USB | 1 | USB | USB |
+| OPT | 2 | Optical | Optique |
+| COAX | 3 | Coaxial | Coaxial |
+| LINE | 4 | Line In | Entrée ligne |
+| BT | 6 | Bluetooth | Bluetooth |
+| STREAM | 7 | Streaming | Streaming |
+| LOCAL | 8 | Local playback | Lecture locale |
+
+Names follow the Home Assistant system language at setup. Use the values of
+`source_list` in automations. The old `IN 2` command still selects Optical.
+ID 5 is excluded. Bluetooth mode may enable discovery. Selecting Local playback
+does not by itself start a file.
+
 ## Apple Home
 
 Use [HomeKit accessory mode](https://www.home-assistant.io/integrations/homekit/#accessory-mode)
@@ -57,6 +74,19 @@ the FiiO and press the physical volume down button once. Use the speaker button
 on the remote for mute. HomeKit receives the input list for the receiver.
 Control visibility varies by Apple client. Power remains unsupported.
 This integration does not provide AirPlay.
+
+### When Home shows only a power button
+
+The receiver settings may list the inputs even when the main controls show
+no input picker. Look for the active input on the tile. For directional
+navigation, paste the [optional automation](examples/apple-remote.yaml) into
+a new Home Assistant automation in YAML mode. Replace every occurrence of
+`media_player.fiio_air_amp` if needed. Avoid mapping the same keys twice.
+Left selects the previous input and right selects the next, wrapping around.
+Wait four seconds after a switch before pressing again. The automation
+ignores other devices and key presses while running. This requires HomeKit
+to emit `homekit_tv_remote_key_pressed`. If arrow presses do not reach
+Home Assistant, use its native source selector. No extra pairing is required.
 
 ## Validation and compatibility
 
@@ -88,8 +118,9 @@ They never contact real audio equipment.
 
 FiiO describes [local app control](https://www.fiio.com/newsinfo/1145470.html)
 and [mode switching](https://www.fiio.com/newsinfo/1145463.html).
-The AIR AMP has seven modes and the K17 has eight. We verified input IDs 1 and 2
-on the AIR AMP. The physical label for input 2 remains unverified. Mute and
+The AIR AMP has seven modes and the K17 has eight. We observed and selected all
+seven inputs on the AIR AMP at zero volume. Apple TV Remote mute and unmute
+were verified with HomeKit. Mute and
 source commands use `aa04` and `a607` responses followed by a fresh state check.
 The [hardware guide](https://www.fiio.com/newsinfo/1145465.html) distinguishes
 infrared standby from using the physical switch to cut power.

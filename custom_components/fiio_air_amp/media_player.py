@@ -11,7 +11,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import AmpCoordinator, DOMAIN, NAME
-from .protocol import SOURCES
+from .protocol import source_names
 
 
 async def async_setup_entry(
@@ -33,6 +33,7 @@ class Receiver(CoordinatorEntity[AmpCoordinator], MediaPlayerEntity):
     def __init__(self, entry: ConfigEntry[AmpCoordinator]):
         super().__init__(entry.runtime_data)
         self._attr_unique_id = entry.entry_id
+        self._sources = source_names(self.coordinator.hass.config.language)
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             name=NAME, manufacturer="FiiO", model="AIR AMP",
@@ -60,17 +61,18 @@ class Receiver(CoordinatorEntity[AmpCoordinator], MediaPlayerEntity):
 
     @property
     def source_list(self) -> list[str]:
-        return list(SOURCES.values())
+        return list(self._sources.values())
 
     @property
     def source(self) -> str:
-        return self.coordinator.data.source
+        state = self.coordinator.data
+        return self._sources.get(state.input_id, state.source)
 
     @property
     def extra_state_attributes(self):
         state = self.coordinator.data
         return {"volume_raw": state.volume, "volume_max": state.maximum,
-                "input_id": state.input_id, "input_label": state.source}
+                "input_id": state.input_id, "input_label": self.source}
 
     async def async_set_volume_level(self, volume: float) -> None:
         await self.coordinator.command(self.coordinator.amp.set_fraction, volume)
@@ -85,7 +87,9 @@ class Receiver(CoordinatorEntity[AmpCoordinator], MediaPlayerEntity):
         await self.coordinator.command(self.coordinator.amp.set_muted, mute)
 
     async def async_select_source(self, source: str) -> None:
-        for input_id, label in SOURCES.items():
+        if source == "IN 2":  # Preserve 0.2.0 automations without a duplicate entry.
+            source = self._sources[2]
+        for input_id, label in self._sources.items():
             if source == label:
                 await self.coordinator.command(self.coordinator.amp.select_input, input_id)
                 return

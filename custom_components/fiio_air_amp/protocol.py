@@ -12,7 +12,19 @@ TIMEOUT = 4
 MAX_LEVEL = 90
 IDENTIFY = b"0599000c0000"
 READ_STATE = b"05010008" + b"0607000c0000"
-SOURCES = {1: "USB", 2: "IN 2"}
+# Front panel order on AIR AMP. ID 5 belongs to a different FiiO model.
+SOURCES = {
+    1: "USB", 2: "Optical", 3: "Coaxial", 4: "Line In",
+    6: "Bluetooth", 7: "Streaming", 8: "Local playback",
+}
+
+
+def source_names(language: str) -> dict[int, str]:
+    """Localize the receiver controls while preserving input order and IDs."""
+    names = SOURCES.copy()
+    if language.lower().split("-")[0] == "fr":
+        names.update({2: "Optique", 4: "Entrée ligne", 8: "Lecture locale"})
+    return names
 
 
 class ProtocolError(Exception):

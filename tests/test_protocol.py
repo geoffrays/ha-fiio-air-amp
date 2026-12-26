@@ -112,9 +112,9 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
     async def test_poll_tracks_external_changes_without_writes(self):
         self.assertEqual(await self.client.read(), protocol.Status(30, 90, 1, False))
         self.volume = 31
-        self.input_code = b"0007"
+        self.input_code = b"0005"
         state = await self.client.read()
-        self.assertEqual((state.volume, state.source), (31, "#7"))
+        self.assertEqual((state.volume, state.source), (31, "#5"))
         self.assertEqual(self.writes, [])
 
     async def test_one_step_and_set_level(self):
@@ -268,7 +268,7 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.commands, [])
 
     async def test_invalid_requests_never_connect(self):
-        for invalid in (3, 0, True, "USB"):
+        for invalid in (5, 9, 0, True, "USB"):
             with self.assertRaises(ValueError):
                 await self.client.select_input(invalid)
         with self.assertRaises(ValueError):
@@ -286,10 +286,30 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue((await self.client.set_muted(True)).muted)
         self.assertEqual(self.commands, [("mute", 1)])
 
+    def test_localized_labels_keep_hardware_order(self):
+        names = protocol.source_names("fr-FR")
+        self.assertEqual(list(names), [1, 2, 3, 4, 6, 7, 8])
+        self.assertEqual(list(names.values()), [
+            "USB", "Optique", "Coaxial", "Entrée ligne", "Bluetooth", "Streaming", "Lecture locale"
+        ])
+        self.assertEqual(protocol.source_names("en")[2], "Optical")
+        self.assertEqual(protocol.source_names("fr"), names)
+
+    async def test_seven_sources_round_trip_at_zero(self):
+        self.volume = 0
+        for code, name in [(2, "Optical"), (3, "Coaxial"), (4, "Line In"),
+                           (6, "Bluetooth"), (7, "Streaming"), (8, "Local playback"), (1, "USB")]:
+            with self.subTest(code=code):
+                self.client._switch_after = 0
+                state = await self.client.select_input(code)
+                self.assertEqual((state.source, state.volume), (name, 0))
+                self.assertEqual(self.commands, [("source", code)])
+                self.commands.clear()
+
     async def test_input_switch_reduces_before_changing(self):
         result = await self.client.select_input(2)
         self.assertEqual(self.commands, [("volume", 1), ("source", 2)])
-        self.assertEqual((result.source, result.volume, result.muted), ("IN 2", 1, False))
+        self.assertEqual((result.source, result.volume, result.muted), ("Optical", 1, False))
 
     async def test_input_switch_while_muted(self):
         self.mute = 1

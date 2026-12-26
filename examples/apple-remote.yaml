@@ -1,0 +1,36 @@
+alias: FiiO AIR AMP – Sources avec la télécommande Apple
+description: Flèches gauche et droite du FiiO uniquement. Une bascule abaisse le volume.
+mode: single
+max_exceeded: silent
+triggers:
+  - trigger: event
+    event_type: homekit_tv_remote_key_pressed
+    event_data:
+      entity_id: media_player.fiio_air_amp
+      key_name: arrow_left
+    id: previous
+  - trigger: event
+    event_type: homekit_tv_remote_key_pressed
+    event_data:
+      entity_id: media_player.fiio_air_amp
+      key_name: arrow_right
+    id: next
+conditions:
+  - condition: template
+    value_template: "{{ trigger is defined and trigger.id in ['previous', 'next'] }}"
+actions:
+  - action: homeassistant.update_entity
+    target:
+      entity_id: media_player.fiio_air_amp
+  - variables:
+      player: media_player.fiio_air_amp
+      inputs: "{{ state_attr(player, 'source_list') or [] }}"
+      current: "{{ state_attr(player, 'source') }}"
+  - condition: template
+    value_template: "{{ has_value(player) and inputs | count == 7 and current in inputs }}"
+  - action: media_player.select_source
+    target:
+      entity_id: media_player.fiio_air_amp
+    data:
+      source: "{{ inputs[(inputs.index(current) + (1 if trigger.id == 'next' else -1)) % (inputs | count)] }}"
+  - delay: "00:00:04"

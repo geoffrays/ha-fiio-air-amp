@@ -10,7 +10,7 @@ Elle pilote le volume, la sourdine et la source sur le réseau local, sans compt
 - Lire et régler le volume, ou monter et descendre d’un cran.
 - Retrouver les changements effectués sur l’ampli ou dans FiiO Control lors de la prochaine lecture réussie, prévue toutes les 15 secondes.
 - Activer ou désactiver la sourdine native avec `media_player.volume_mute`.
-- Choisir `USB` ou `IN 2` avec `media_player.select_source`. Les autres entrées restent en lecture seule et affichent leur numéro.
+- Choisir les sept entrées avec `media_player.select_source`. Les codes inconnus restent en lecture seule.
 - Lire `is_volume_muted`, `source` et `source_list`. La sourdine et la sélection dépendent de la présence du champ `muteMode` à 0 ou 1.
 - Consulter les attributs `volume_raw`, `volume_max`, `input_id` et `input_label`.
 
@@ -49,6 +49,24 @@ celui de la nouvelle version, puis redémarre Core. Conserve l’entrée existan
 et le jumelage HomeKit. Pour revenir en arrière, restaure le dossier sauvegardé
 et redémarre Core.
 
+## Entrées de l’ampli
+
+| Afficheur | Code | Home Assistant en français | Autres langues |
+| --- | ---: | --- | --- |
+| USB | 1 | USB | USB |
+| OPT | 2 | Optique | Optical |
+| COAX | 3 | Coaxial | Coaxial |
+| LINE | 4 | Entrée ligne | Line In |
+| BT | 6 | Bluetooth | Bluetooth |
+| STREAM | 7 | Streaming | Streaming |
+| LOCAL | 8 | Lecture locale | Local playback |
+
+La langue générale de Home Assistant détermine les noms au chargement.
+Utilise les valeurs de `source_list` pour les automatisations. L’ancien nom
+`IN 2` est toujours accepté en commande pour l’optique. Le code 5 est exclu.
+Le mode Bluetooth peut rendre l’ampli détectable. La sélection de Lecture
+locale ne lance pas un fichier à elle seule.
+
 ## Apple Maison
 
 Configure le [pont HomeKit](https://www.home-assistant.io/integrations/homekit/#accessory-mode)
@@ -60,6 +78,20 @@ Utilise le bouton haut-parleur de la télécommande pour la sourdine.
 La liste des entrées est transmise par HomeKit à la fiche du récepteur.
 Les contrôles visibles dépendent de la version du client Apple.
 Le bouton d’alimentation reste sans effet. L’intégration ne fournit pas AirPlay.
+
+### Si Maison affiche seulement le bouton d’alimentation
+
+Les réglages du récepteur peuvent lister les entrées sans proposer de sélecteur
+sur la fiche principale. Le nom sur la tuile indique la source en cours.
+Pour naviguer avec la télécommande, copie [cette automatisation facultative](examples/apple-remote.yaml)
+dans l’éditeur YAML d’une nouvelle automatisation. Adapte `media_player.fiio_air_amp`
+partout si nécessaire. Vérifie que les touches ne sont pas déjà utilisées.
+La flèche gauche sélectionne l’entrée précédente et la droite la suivante, en boucle.
+Attends la fin du changement puis quatre secondes avant un autre appui.
+La règle ignore les autres appareils et les appuis pendant son exécution.
+Elle dépend de l’événement HomeKit `homekit_tv_remote_key_pressed`.
+Si les flèches ne remontent pas, le sélecteur de Home Assistant reste disponible.
+Aucun autre accessoire ni nouveau jumelage n’est nécessaire.
 
 ## Vérifications
 
@@ -82,8 +114,9 @@ vérifie le volume physique avant de réessayer.
 
 FiiO décrit le [contrôle sur le réseau local](https://www.fiio.com/newsinfo/1145470.html)
 et le [choix du mode dans son application](https://www.fiio.com/newsinfo/1145463.html).
-L’AIR AMP a sept modes, le K17 en a huit. Les numéros 1 et 2 ont été testés
-sur l’AIR AMP. Le nom physique de l’entrée 2 reste à confirmer. Les réponses
+L’AIR AMP a sept modes, le K17 en a huit. Les sept modes ont été relevés
+sur l’AIR AMP puis sélectionnés par le réseau à volume nul. La sourdine a été
+vérifiée depuis la télécommande Apple via HomeKit. Les réponses
 `aa04` et `a607` sont complétées par une relecture de l’état réel.
 Le [guide du constructeur](https://www.fiio.com/newsinfo/1145465.html)
 distingue la veille par télécommande infrarouge de la coupure de courant

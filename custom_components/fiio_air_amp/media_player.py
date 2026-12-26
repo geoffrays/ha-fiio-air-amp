@@ -11,7 +11,7 @@ from homeassistant.components.media_player import (
     MediaPlayerState,
     MediaType,
 )
-from homeassistant.const import ATTR_ENTITY_ID, ATTR_ENTITY_PICTURE
+from homeassistant.const import ATTR_ENTITY_ID, ATTR_ENTITY_PICTURE, ATTR_SERVICE
 from homeassistant.core import (
     Event,
     EventStateChangedData,
@@ -30,6 +30,9 @@ from .moode import MoodeBusyError, MoodeError
 from .protocol import METADATA_SOURCES, Track, source_names
 
 PARALLEL_UPDATES = 0
+
+# Do not import the optional HomeKit integration (and pyhap) to listen for this.
+HOMEKIT_STATE_CHANGE = "homekit_state_change"
 
 VOLUME_FEATURES = (
     MediaPlayerEntityFeature.VOLUME_SET
@@ -51,6 +54,16 @@ LINKED_STATES = {
     "idle": MediaPlayerState.IDLE,
 }
 ACTIVE_STATES = {"playing", "paused", "buffering"}
+
+
+@callback
+def _observe_homekit_change(_event: Event) -> None:
+    """Make HA retain the origin event even when Recorder is disabled.
+
+    The event bus only creates an Event if it has a listener. Construction
+    sets context.origin_event before the bridge calls the service. No cache
+    of recent requests or timing assumption is needed.
+    """
 
 
 async def async_setup_entry(
@@ -86,6 +99,9 @@ class Receiver(AirAmpEntity, MediaPlayerEntity):
     async def async_added_to_hass(self) -> None:
         """Follow moOde and the linked players."""
         await super().async_added_to_hass()
+        self.async_on_remove(
+            self.hass.bus.async_listen(HOMEKIT_STATE_CHANGE, _observe_homekit_change)
+        )
         self.async_on_remove(
             self.coordinator.moode.async_add_listener(self.async_write_ha_state)
         )
@@ -235,7 +251,18 @@ class Receiver(AirAmpEntity, MediaPlayerEntity):
         }
 
     async def async_set_volume_level(self, volume: float) -> None:
-        """Set the volume."""
+        """Disambiguate a raw 1% from HomeKit Bridge and a native HA 100%."""
+        # HA 2026.10.4 and 2026.12.3 forward HAP percentages verbatim.
+        # Values above 1 fail HA's service schema before this point.
+        origin = self._context.origin_event if self._context else None
+        if (
+            volume == 1
+            and origin is not None
+            and origin.event_type == HOMEKIT_STATE_CHANGE
+            and origin.data.get(ATTR_ENTITY_ID) == self.entity_id
+            and origin.data.get(ATTR_SERVICE) == "volume_set"
+        ):
+            volume = 0.01
         await self.coordinator.async_command(self.coordinator.amp.set_fraction(volume))
 
     async def async_volume_up(self) -> None:

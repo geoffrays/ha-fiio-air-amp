@@ -37,9 +37,27 @@ risquerait de transmettre un niveau incorrect. Même avec une conversion
 correcte, l’affichage d’un curseur dépend de Maison et reste à vérifier.
 L’intégration ne modifie pas le pont.
 
-**Risque à connaître.** Le défaut de conversion existe déjà en mode relatif. Une
-app HomeKit qui écrit 1 % envoie la valeur 1, que Home Assistant lit comme 100 %.
-Depuis la version 0.4.0, la hausse par geste est limitée.
+### Comment la bêta 2 distingue 1 % et 100 %
+
+Le défaut de conversion existe aussi en mode relatif si un client écrit
+directement la caractéristique `Volume`. Lors des essais avec un ampli simulé,
+une consigne de 1 % à partir du niveau 70 a produit une écriture à 90 avec la
+bêta 1. La limite de hausse de 20 crans laissait passer cette erreur.
+
+Le pont publie [un événement `homekit_state_change`](https://www.home-assistant.io/integrations/homekit/#events)
+et [appelle le service avec le même contexte](https://github.com/home-assistant/core/blob/2026.12.3/homeassistant/components/homekit/accessories.py#L810-L823).
+Le lecteur écoute cet événement pour que Home Assistant le crée même sans
+autre abonné. Il convertit `1` en `0.01` uniquement lorsque l’événement
+d’origine correspond à `volume_set` pour ce lecteur. Un appel direct de
+Home Assistant conserve [l’échelle de 0 à 1](https://developers.home-assistant.io/docs/core/entity/media-player/).
+La tuile facultative convertit déjà elle-même les pourcentages. Les touches
+de volume de l’iPhone envoient des pas relatifs.
+
+Les [tests du pont](../tests/test_homekit.py) vérifient les écritures
+sur Home Assistant 2026.10.4 et 2026.12.3, avec un ampli simulé. Le service
+de ces versions rejette les pourcentages bruts supérieurs à 1. Si le pont
+change sa conversion ou la transmission du contexte, il faudra revérifier
+les deux extrémités de l’échelle. Ce correctif n’ajoute aucun curseur dans Maison.
 
 ## Protocole local observé
 
@@ -88,8 +106,12 @@ a été contrôlé par relecture, sans test de restitution audio sur chaque entr
 
 **Une bascule de source peut rétablir le son.** Le client descend à 1 au
 maximum, ou à 0 si l’ampli était en sourdine. Il relit le niveau avant la
-bascule et réactive la sourdine si nécessaire. Depuis la version 0.4.0, il
-rétablit ensuite le niveau précédent, sauf si l’option est désactivée.
+bascule et réactive la sourdine si nécessaire. Depuis la bêta 2, le niveau
+reste bas par défaut. La migration désactive le rétablissement automatique
+que la bêta 1 enregistrait par défaut. Si l’utilisateur le réactive, le
+client applique à la fois le plafond et la limite de hausse du curseur
+depuis le niveau confirmé après la bascule. En sourdine, le niveau reste
+à zéro même après le retour du son. Aucune hausse différée n’est mémorisée.
 Demander à nouveau la source active conserve le niveau. Si `muteMode` ne vaut
 ni 0 ni 1, le client désactive les commandes de sourdine et de source.
 

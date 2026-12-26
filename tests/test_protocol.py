@@ -252,35 +252,66 @@ async def test_unknown_mute_blocks_mute_and_input(amp, simulator, value) -> None
     assert simulator.writes == []
 
 
-async def test_input_change_is_quiet_then_restores(amp, simulator) -> None:
+@pytest.mark.parametrize("start", [0, 1, 30, 70, 90])
+async def test_input_change_stays_quiet_by_default(amp, simulator, start) -> None:
+    simulator.volume = start
+    status = await amp.select_input(2)
+    assert (status.volume, status.muted) == (min(start, 1), False)
+    expected = [(VOLUME, 1)] if start > 1 else []
+    assert simulator.writes == [*expected, (INPUT, 2)]
+
+
+async def test_input_change_can_restore_with_explicit_opt_in(amp, simulator) -> None:
+    amp.restore_level = True
+    amp.max_rise = 0
     status = await amp.select_input(2)
     assert (status.input_id, status.volume, status.muted) == (2, 30, False)
     assert simulator.writes == [(VOLUME, 1), (INPUT, 2), (VOLUME, 30)]
 
 
-async def test_input_change_can_stay_quiet(amp, simulator) -> None:
-    amp.restore_level = False
-    assert (await amp.select_input(2)).volume == 1
+async def test_restoration_shares_the_slider_rise_budget(amp, simulator) -> None:
+    amp.restore_level = True
+    amp.max_rise = 20
+    simulator.volume = 70
+    assert (await amp.select_input(2)).volume == 21
+    assert (await amp.set_level(70)).volume == 21
+    assert simulator.writes == [(VOLUME, 1), (INPUT, 2), (VOLUME, 21)]
 
 
 async def test_restored_level_respects_the_limit(amp, simulator) -> None:
+    amp.restore_level = True
+    amp.max_rise = 0
     amp.max_level = 25
     assert (await amp.select_input(2)).volume == 25
 
 
-async def test_input_change_while_muted_stays_muted(amp, simulator) -> None:
+@pytest.mark.parametrize("restore", [False, True])
+async def test_input_change_while_muted_stays_muted(amp, simulator, restore) -> None:
+    amp.restore_level = restore
+    simulator.volume = 70
     simulator.mute = 1
     status = await amp.select_input(7)
     assert (status.muted, status.volume) == (True, 0)
     assert simulator.writes == [(VOLUME, 0), (INPUT, 7), (MUTE, 1)]
     status = await amp.set_muted(False)
-    assert (status.muted, status.volume) == (False, 30)
+    assert (status.muted, status.volume) == (False, 0)
+    assert simulator.writes == [(VOLUME, 0), (INPUT, 7), (MUTE, 1), (MUTE, 0)]
 
 
 async def test_same_input_changes_nothing(amp, simulator) -> None:
     simulator.mute = 1
     await amp.select_input(1)
     assert simulator.writes == []
+
+
+async def test_switch_uses_volume_after_cooldown(amp, simulator) -> None:
+    """The knob can move during the delay between two source changes."""
+    simulator.volume = 1
+    loop = asyncio.get_running_loop()
+    amp._switch_at = loop.time() + 0.05
+    loop.call_later(0.02, setattr, simulator, "volume", 70)
+    await amp.select_input(2)
+    assert simulator.writes == [(VOLUME, 1), (INPUT, 2)]
 
 
 async def test_no_input_change_without_attenuation(amp, simulator) -> None:

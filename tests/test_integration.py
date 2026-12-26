@@ -1,6 +1,7 @@
 """Entities, options and address change inside Home Assistant."""
 
 import json
+import socket
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST
@@ -29,7 +30,7 @@ async def setup(
 ) -> MockConfigEntry:
     """Add the integration, with its optional entities when asked."""
     entry = MockConfigEntry(
-        domain=DOMAIN, data={CONF_HOST: "127.0.0.1"}, minor_version=2, options=options
+        domain=DOMAIN, data={CONF_HOST: "127.0.0.1"}, minor_version=3, options=options
     )
     entry.add_to_hass(hass)
     if enable:
@@ -264,6 +265,13 @@ def test_private_addresses() -> None:
 
 
 async def test_change_address(hass: HomeAssistant, simulator, monkeypatch) -> None:
+    """Resolve the test hostname to the IPv4-only simulator on every platform."""
+    resolve = socket.getaddrinfo
+
+    def resolve_local(host, *args, **kwargs):
+        return resolve("127.0.0.1" if host == "localhost" else host, *args, **kwargs)
+
+    monkeypatch.setattr(socket, "getaddrinfo", resolve_local)
     monkeypatch.setattr(
         config_flow, "_private_address", lambda value: value.strip() or None
     )
@@ -337,8 +345,31 @@ async def test_upgrade_keeps_entity_and_forgets_address(
     )
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    assert (entry.unique_id, entry.minor_version) == (None, 2)
+    assert (entry.unique_id, entry.minor_version) == (None, 3)
     assert hass.states.get(old.entity_id).state == "on"
+
+
+async def test_beta_upgrade_requires_fresh_restore_opt_in(hass, simulator) -> None:
+    """Beta 1 saved True even when the user only changed the step."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_HOST: "127.0.0.1"},
+        minor_version=2,
+        options={"restore_level": True, "step": 3, "max_rise": 7},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.minor_version == 3
+    assert entry.options == {"restore_level": False, "step": 3, "max_rise": 7}
+    await call(hass, "media_player", "select_source", PLAYER, source="Optical")
+    assert simulator.volume == 1
+
+
+async def test_restore_opt_in_survives_reload(hass, simulator) -> None:
+    entry = await setup(hass, restore_level=True, max_rise=7)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await call(hass, "media_player", "select_source", PLAYER, source="Optical")
+    assert simulator.volume == 8
 
 
 async def test_newer_entry_is_refused(hass: HomeAssistant, simulator) -> None:

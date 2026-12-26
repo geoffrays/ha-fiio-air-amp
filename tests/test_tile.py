@@ -146,7 +146,7 @@ async def test_keys_mute_and_input(hass, published, simulator) -> None:
     await settle(hass)
     tile.accessory.input.client_update_value(7)
     await settle(hass)
-    assert (simulator.input, simulator.volume) == (7, 30)
+    assert (simulator.input, simulator.volume) == (7, 1)
 
 
 async def test_power_is_mute(hass, published, simulator) -> None:

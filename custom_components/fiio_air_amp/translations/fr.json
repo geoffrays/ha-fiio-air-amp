@@ -57,7 +57,7 @@
           "max_level": "Sur l’échelle affichée par l’ampli. La molette et la télécommande infrarouge ne sont pas limitées.",
           "max_rise": "Protège d’un curseur ou d’une demande vocale erronée. 0 supprime la limite.",
           "step": "Utilisé par les boutons et par les touches de volume de l’iPhone.",
-          "restore_level": "Si l’option est désactivée, le volume reste à 1 après un changement.",
+          "restore_level": "Désactivé par défaut. Si tu l’actives, les deux limites s’appliquent au volume rétabli. Un changement en sourdine laisse toujours le niveau à zéro.",
           "keep_connected": "Retour d’état plus rapide, mais FiiO Control ne peut plus se connecter."
         }
       },

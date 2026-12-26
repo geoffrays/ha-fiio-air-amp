@@ -9,7 +9,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.importlib import async_import_module
 from homeassistant.requirements import async_get_integration_with_requirements
 
-from .const import CONF_TILE, DOMAIN
+from .const import CONF_RESTORE_LEVEL, CONF_TILE, DOMAIN
 from .coordinator import AirAmpConfigEntry, AirAmpCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -57,11 +57,20 @@ async def async_unload_entry(hass: HomeAssistant, entry: AirAmpConfigEntry) -> b
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: AirAmpConfigEntry) -> bool:
-    """Stop using the IP address as an identifier (versions before 0.4.0)."""
+    """Keep the original entity and require explicit opt-in to restoring volume."""
     if entry.version > 1:
         return False
-    if entry.minor_version < 2:
-        hass.config_entries.async_update_entry(entry, unique_id=None, minor_version=2)
+    if entry.minor_version < 3:
+        # Beta 1 saved True even when the user only changed another option.
+        options = dict(entry.options)
+        if CONF_RESTORE_LEVEL in options:
+            options[CONF_RESTORE_LEVEL] = False
+        hass.config_entries.async_update_entry(
+            entry,
+            unique_id=None if entry.minor_version < 2 else entry.unique_id,
+            options=options,
+            minor_version=3,
+        )
     return True
 
 

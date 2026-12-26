@@ -45,14 +45,29 @@ Un petit ampli peut jouer très fort. Ces options se trouvent dans
 
 | Option | Par défaut | Effet |
 | --- | --- | --- |
-| Niveau maximal | 90 | Aucune commande ne le dépasse. La molette et la télécommande infrarouge ne sont pas limitées. |
+| Niveau maximal | 90 | L’intégration ne monte pas le volume au-delà de ce niveau. La molette et la télécommande infrarouge restent libres. |
 | Hausse maximale par geste | 20 crans | Un curseur poussé trop loin s’arrête après 20 crans. Déplace-le à nouveau deux secondes plus tard pour continuer. 0 supprime la limite. |
 | Crans par appui | 1 | Pour les boutons et les touches de volume de l’iPhone. |
-| Rétablir le volume après un changement d’entrée | Oui | L’entrée change au niveau 1, puis le niveau précédent revient. |
+| Rétablir le volume après un changement d’entrée | Non | La nouvelle entrée reste au niveau 1 ou moins. Si tu actives cette option, les deux limites de volume s’appliquent. |
 | Rester connecté | Non | Retour d’état plus rapide, mais FiiO Control ne peut plus se connecter. |
 
-La baisse du volume n’est jamais limitée. Le pourcentage du lecteur suit
-l’échelle de l’ampli : 45 sur 90 correspond à 50 %.
+La baisse du volume reste libre. Le lecteur affiche 50 % au niveau 45 sur 90.
+
+**La mise à jour depuis la bêta 1** désactive une fois le rétablissement
+automatique. Deux sources peuvent avoir des niveaux sonores très différents.
+Si tu réactives cette option, un changement depuis 70 descend à 1 puis
+remonte à 21 au maximum avec la limite de hausse par défaut. Une limite de
+hausse à 0 autorise le retour au niveau précédent dans la limite du plafond
+configuré. Si tu changes de source en sourdine, le niveau reste à zéro même
+quand tu rétablis le son.
+
+**Avec le pont HomeKit existant**, tu conserves le jumelage. Une demande
+de 1 % via le pont donne le niveau 1 sur 90. Une demande directe de `1.0`
+dans Home Assistant signifie toujours 100 %, sous réserve des limites.
+Pour choisir un niveau précis, utilise Home Assistant. Le pont testé
+transmet les pourcentages bruts supérieurs à 1 au service, qui les refuse
+avant que l’intégration les reçoive. Les boutons de l’iPhone utilisent
+des commandes relatives distinctes.
 
 ## Ce qui joue
 
@@ -133,7 +148,7 @@ Le lecteur possède aussi les attributs `volume_raw`, `volume_max`, `input_id` e
 | Connexion réutilisée, limites, volume rétabli après un changement d’entrée | Simulateur |
 | Tuile Apple Maison | Jumelée avec un client HomeKit par le réseau, sur Home Assistant 2026.12.3. Pas encore vérifiée dans l’app Maison |
 | moOde | Réponses écrites d’après le code source de moOde 10.3.7 |
-| Pont HomeKit | Vrai code des accessoires HomeKit de Home Assistant 2026.12.3, ampli simulé |
+| Pont HomeKit | Code du récepteur Home Assistant 2026.10.4 et 2026.12.3 avec ampli simulé |
 | Morceau en cours et égaliseur | Documentés pour le K17, non confirmés sur l’AIR AMP |
 
 Notes de recherche : [protocole et firmware](docs/firmware-air-amp.fr.md),
@@ -147,6 +162,14 @@ pytest --cov
 ```
 
 Les tests utilisent un simulateur local. Ils ne contactent jamais un ampli.
+
+Pour la bêta 2, le premier essai utilise Python 3.14 et
+`pytest-homeassistant-custom-component==0.13.375`, qui impose Core 2026.10.4.
+Le second utilise un environnement distinct avec Core 2026.12.3 et SQLAlchemy
+2.1.9. Dans cet environnement, l’outil de test importe `_clear_logger_overwrites`
+depuis `homeassistant.components.logger.helpers` et charge `homeassistant` avant
+pytest pour l’alias HTTPX. Les deux essais utilisent le code d’origine du pont
+HomeKit et du lecteur multimédia de chaque version de Core.
 
 ## Remerciements
 

@@ -45,14 +45,25 @@ A small amplifier can be very loud. These options are under
 
 | Option | Default | Effect |
 | --- | --- | --- |
-| Highest level | 90 | No command goes above it. The knob and the infrared remote are not limited. |
+| Highest level | 90 | The integration cannot raise the volume above this level. The knob and the infrared remote are unaffected. |
 | Largest rise in one gesture | 20 levels | A slider pushed too far stops after 20 levels. Move it again two seconds later to continue. 0 removes the limit. |
 | Levels per press | 1 | For the buttons and the iPhone volume keys. |
-| Restore the volume after an input change | On | The input changes at level 1, then the previous level returns. |
+| Restore the volume after an input change | Off | The new input stays at level 1 or lower. When enabled, restoration respects both volume limits. |
 | Stay connected | Off | Faster updates, but FiiO Control can no longer connect. |
 
-Lowering the volume is never limited. The percentage of the player follows the
-scale of the amplifier: 45 out of 90 is 50 %.
+Lowering the volume is never limited. The player shows 50% at level 45 of 90.
+
+**Upgrading from beta 1** disables automatic volume restoration once. Inputs
+can differ in loudness. If you opt back in, a switch from 70 drops to 1, then
+returns to at most 21 with the default rise limit. Setting that limit to 0
+allows the entire previous level up to the configured maximum. Switching
+while muted keeps the volume at zero even after unmuting.
+
+**Using HomeKit Bridge** requires no new pairing for these fixes. A 1% request
+through the bridge selects level 1 of 90. A direct Home Assistant request of
+`1.0` still means 100%, subject to the limits. Use Home Assistant for precise
+levels. The tested bridge rejects raw percentages above 1 before they reach
+the integration. The iPhone volume keys use separate relative commands.
 
 ## What is playing
 
@@ -133,7 +144,7 @@ The player also has the attributes `volume_raw`, `volume_max`, `input_id` and
 | Connection reuse, limits, volume restored after an input change | Simulator |
 | Apple Home tile | Paired with a HomeKit client over the network, on Home Assistant 2026.12.3. Not yet checked in the Apple Home app |
 | moOde | Replies written from the source code of moOde 10.3.7 |
-| HomeKit Bridge | Real HomeKit accessory code of Home Assistant 2026.12.3, simulated amplifier |
+| HomeKit Bridge | Home Assistant 2026.10.4 and 2026.12.3 receiver code with a simulated amplifier |
 | Song information and equalizer | Documented for the K17, not confirmed on the AIR AMP |
 
 Research notes, in French: [protocol and firmware](docs/firmware-air-amp.fr.md),
@@ -146,7 +157,15 @@ pip install -r requirements_test.txt
 pytest --cov
 ```
 
-The tests run a local simulator. They never contact an amplifier.
+The tests use a local simulator. They never contact an amplifier.
+
+For beta 2, the standard test run used Python 3.14 and
+`pytest-homeassistant-custom-component==0.13.375`, which pins Core 2026.10.4.
+For the second run, a separate environment used Core 2026.12.3 with its
+SQLAlchemy 2.1.9 dependency. In that environment only, the test helper
+imported `_clear_logger_overwrites` from `homeassistant.components.logger.helpers`
+and loaded `homeassistant` before pytest for the HTTPX alias. Both runs used
+the unmodified HomeKit Bridge and media player code from their Core versions.
 
 ## Thanks
 

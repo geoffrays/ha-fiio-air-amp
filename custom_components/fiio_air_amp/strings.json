@@ -57,7 +57,7 @@
           "max_level": "On the scale shown by the amplifier. The knob and the infrared remote are not limited.",
           "max_rise": "Protects against a wrong slider or voice request. 0 removes the limit.",
           "step": "Used by the buttons and by the volume keys of the iPhone.",
-          "restore_level": "When off, the volume stays at 1 after a change.",
+          "restore_level": "Off by default. Enable to restore the previous volume within both limits. Switching while muted always leaves the level at zero.",
           "keep_connected": "Faster updates, but FiiO Control can no longer connect."
         }
       },

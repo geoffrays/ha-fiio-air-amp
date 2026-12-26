@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0 beta 2
+
+### Volume safety
+
+- Fixed a HomeKit Bridge request for 1% that could reach 90/90 even with
+  beta 1's default rise limit. The receiver checks the origin of the service
+  call, so native Home Assistant requests of `1.0` still mean 100%.
+- Input changes now leave the volume at 1 or lower by default. Upgrading
+  resets automatic restoration to off once, including entries saved with
+  beta 1's default enabled. The other options and pairing are preserved.
+- Opt-in restoration respects both the level ceiling and the rise limit.
+  A switch while muted leaves the volume at zero, even on a later unmute.
+- Tested with the Home Assistant 2026.10.4 and 2026.12.3 HomeKit receiver
+  and a simulated amplifier. No live hardware or Apple Home test for beta 2.
+
 ## 0.4.0 beta 1
 
 This version is tested against a simulated amplifier and real Home Assistant
@@ -24,10 +39,10 @@ and HomeKit code. Its new write sequences still need a check on the hardware.
 - The previous volume returns after an input change. An option keeps it at 1.
 - The IP address is no longer used as an identifier. Existing entries migrate by themselves.
 
-### Fixed
+### Known issue
 
-- A HomeKit request for 1 % asked for full volume, because the Home Assistant
-  bridge sends 1 and the action reads it as 100 %. The rise is now limited.
+- The new tile converted percentages correctly. The rise limit alone did
+  not fix 1% requests from the existing HomeKit Bridge. See beta 2 above.
 
 ## 0.3.0
 

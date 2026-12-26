@@ -22,6 +22,8 @@ import math
 import re
 from typing import Any
 
+from .const import DEFAULT_MAX_RISE, DEFAULT_RESTORE_LEVEL
+
 _LOGGER = logging.getLogger(__name__)
 
 PORT = 12100
@@ -254,8 +256,8 @@ class AirAmp:
         self.host = host
         self.port = port
         self.max_level = MAX_LEVEL
-        self.max_rise = 0
-        self.restore_level = True
+        self.max_rise = DEFAULT_MAX_RISE
+        self.restore_level = DEFAULT_RESTORE_LEVEL
         self.keep_connected = False
         self.read_equalizer = False
         self.listener: Callable[[Status], None] | None = None
@@ -272,7 +274,6 @@ class AirAmp:
         self._level_ticket = 0
         self._steps: list[tuple[float, int]] = []
         self._gesture = (-math.inf, 0)
-        self._held_level: int | None = None
         self._track_source: int | None = None
         self._track_misses = 0
 
@@ -447,6 +448,19 @@ class AirAmp:
         """Never raise above the limit, but accept a level set on the knob."""
         return max(status.volume, min(self.max_level, status.maximum))
 
+    def _limited_level(self, status: Status, level: int) -> int:
+        """Apply the same rise limit to slider changes and optional restores."""
+        target = min(level, self._ceiling(status))
+        now = asyncio.get_running_loop().time()
+        last, base = self._gesture
+        if now - last > GESTURE_WINDOW:
+            base = status.volume
+        base = min(base, status.volume)
+        self._gesture = (now, base)
+        if self.max_rise and target > status.volume:
+            return max(status.volume, min(target, base + self.max_rise))
+        return target
+
     async def set_level(self, level: int) -> Status | None:
         """Set an absolute level. Return None when a newer request replaced it."""
         if type(level) is not int or level < 0:
@@ -459,16 +473,7 @@ class AirAmp:
             status = await self._status()
             if ticket != self._level_ticket:
                 return None
-            target = min(level, self._ceiling(status))
-            now = asyncio.get_running_loop().time()
-            last, base = self._gesture
-            if now - last > GESTURE_WINDOW:
-                base = status.volume
-            base = min(base, status.volume)
-            self._gesture = (now, base)
-            if self.max_rise and target > status.volume:
-                target = max(status.volume, min(target, base + self.max_rise))
-            self._held_level = None
+            target = self._limited_level(status, level)
             if target == status.volume:
                 return status
             return await self._write_level(target)
@@ -495,7 +500,6 @@ class AirAmp:
             total = sum(d for t, d in self._steps if d < 0 or now - t <= STEP_MAX_AGE)
             self._steps.clear()
             target = max(0, min(self._ceiling(status), status.volume + total))
-            self._held_level = None
             if target == status.volume:
                 return status
             return await self._write_level(target)
@@ -510,25 +514,21 @@ class AirAmp:
                 raise ProtocolError("No reliable mute status")
             if status.muted != muted:
                 status = await self._write_mute(muted)
-            held, self._held_level = self._held_level, None
-            if muted:
-                self._held_level = held
-            elif held and status.volume == 0:
-                status = await self._write_level(min(held, self._ceiling(status)))
             return status
 
     async def select_input(self, input_id: int) -> Status:
-        """Change the input at a very low level, then restore the level."""
+        """Switch at level 1 or lower, using zero if the input was muted."""
         if type(input_id) is not int or input_id not in SOURCES:
             raise ValueError("Unsupported AIR AMP input")
         async with self._operation():
+            # The knob may change while a second switch is waiting.
+            loop = asyncio.get_running_loop()
+            await asyncio.sleep(max(0.0, self._switch_at - loop.time()))
             before = await self._status()
             if before.input_id == input_id:
                 return before
             if before.muted is None:
                 raise ProtocolError("Cannot verify mute before input change")
-            loop = asyncio.get_running_loop()
-            await asyncio.sleep(max(0.0, self._switch_at - loop.time()))
             # Changing the input cancels the mute on the tested amplifier.
             low = 0 if before.muted else min(before.volume, 1)
             if before.volume > low:
@@ -546,12 +546,12 @@ class AirAmp:
             if before.muted:
                 if not after.muted:
                     after = await self._write_mute(True)
-                if self.restore_level:
-                    self._held_level = before.volume or self._held_level
+                # Never queue a volume increase for a later unmute.
                 return after
-            target = min(before.volume, self.max_level)
-            if self.restore_level and target > after.volume:
-                after = await self._write_level(target)
+            if self.restore_level and after.muted is False and after.volume == low:
+                target = self._limited_level(after, before.volume)
+                if target > after.volume:
+                    after = await self._write_level(target)
             return after
 
     async def set_equalizer(self, code: int) -> Status:

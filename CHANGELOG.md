@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0 — 2026-12-26
+
+This stable release uses the same integration code as 0.4.0b2.
+
+- Set a volume ceiling, limit slider increases and choose the step size for
+  the new volume buttons. Input changes stay at level 1 or lower by default.
+- Read playback information from moOde or a linked player. The optional Apple
+  Home tile can display the current track and requires separate pairing.
+  Leave it off to keep using your existing HomeKit Bridge without duplicates.
+- Change the amplifier address while keeping the receiver and its pairing.
+- Verified on an AIR AMP with firmware 124. A 1% request through the HomeKit
+  receiver code produced 1/90. Switching from USB to Optical in Apple Home
+  reduced the level from 3 to 1. Returning to USB kept it at 1. A separate
+  muted switch stayed at zero after unmuting.
+
 ## 0.4.0 beta 2
 
 ### Volume safety
@@ -13,7 +28,7 @@
 - Opt-in restoration respects both the level ceiling and the rise limit.
   A switch while muted leaves the volume at zero, even on a later unmute.
 - Tested with the Home Assistant 2026.10.4 and 2026.12.3 HomeKit receiver
-  and a simulated amplifier. No live hardware or Apple Home test for beta 2.
+  and a simulated amplifier. See 0.4.0 above for subsequent hardware tests.
 
 ## 0.4.0 beta 1
 

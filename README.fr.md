@@ -2,9 +2,9 @@
 
 [English guide](README.md) · [Journal des versions](CHANGELOG.md)
 
-Pilote le FiiO AIR AMP sur ton propre réseau : volume, sourdine, entrées et
-morceau en cours. Sans cloud ni compte. L’intégration ajoute aussi à Apple
-Maison une tuile qui affiche le morceau en cours.
+Pilote le volume, la sourdine et les entrées du FiiO AIR AMP sur ton réseau
+local, sans cloud ni compte. Une tuile facultative permet d’afficher le
+morceau en cours dans Apple Maison.
 
 Ce projet est indépendant. Il n’est pas affilié à FiiO.
 
@@ -26,6 +26,10 @@ Les colonnes Apple décrivent la [tuile de cette intégration](#apple-maison).
 ## Installation
 
 Il faut Home Assistant 2026.10 ou plus récent et une adresse locale fixe pour l’ampli.
+
+**L’intégration est déjà installée ?** Mets à jour les fichiers et redémarre
+Home Assistant. Garde l’entrée existante. Si tu utilises déjà le pont HomeKit,
+laisse la tuile facultative désactivée pour conserver le jumelage sans doublon.
 
 1. Dans HACS, ajoute `https://github.com/geoffrays/ha-fiio-air-amp` comme dépôt
    personnalisé de type **Intégration**, puis télécharge **FiiO AIR AMP**.
@@ -89,8 +93,9 @@ peut donc pas connaître le titre. Indique à l’intégration ce qui est branch
 
 ## Apple Maison
 
-L’intégration publie sa propre tuile. Sous le nom de l’ampli, elle affiche le
-morceau en cours, ou l’entrée quand rien ne joue.
+La tuile facultative affiche le morceau en cours ou l’entrée active. Elle
+utilise un jumelage distinct. Suis ces étapes uniquement si tu souhaites
+utiliser cette tuile.
 
 1. Ouvre **Configurer → Tuile Apple Maison** et active-la.
 2. Ouvre **Configurer → Jumeler avec Maison** pour voir le QR code.
@@ -148,7 +153,9 @@ Le lecteur possède aussi les attributs `volume_raw`, `volume_max`, `input_id` e
 | Connexion réutilisée, limites, volume rétabli après un changement d’entrée | Simulateur |
 | Tuile Apple Maison | Jumelée avec un client HomeKit par le réseau, sur Home Assistant 2026.12.3. Pas encore vérifiée dans l’app Maison |
 | moOde | Réponses écrites d’après le code source de moOde 10.3.7 |
-| Pont HomeKit | Code du récepteur Home Assistant 2026.10.4 et 2026.12.3 avec ampli simulé |
+| Tests automatisés | 128 tests réussis avec un ampli simulé sur chacune des versions 2026.10.4 et 2026.12.3 de Core. |
+| Pont HomeKit | Sur un AIR AMP réel, une consigne de 1 % via le code du récepteur a donné 1/90. |
+| Jumelage Maison existant | Conservé lors du passage de la 0.3.0 à la 0.4.0b2. La même fiche a permis le passage USB → Optique → USB. L’ampli a indiqué 3 → 1 → 1 sur 90. |
 | Morceau en cours et égaliseur | Documentés pour le K17, non confirmés sur l’AIR AMP |
 
 Notes de recherche : [protocole et firmware](docs/firmware-air-amp.fr.md),

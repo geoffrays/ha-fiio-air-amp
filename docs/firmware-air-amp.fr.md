@@ -1,6 +1,6 @@
 # FiiO AIR AMP · Firmware SoC 124 et commandes Wi-Fi
 
-Relevé du 26 décembre 2026 · Relevé fait avec la version 0.3.0 · Signature `0304`
+Relevés du 26 décembre 2026 · Versions 0.3.0 et 0.4.0b2 · Signature `0304`
 
 Le volume, la sourdine et les sept entrées ont été vérifiés sur un AIR AMP.
 **Aucun ordre de mise en veille ou de réveil Wi-Fi n’est validé.** La version
@@ -37,7 +37,7 @@ risquerait de transmettre un niveau incorrect. Même avec une conversion
 correcte, l’affichage d’un curseur dépend de Maison et reste à vérifier.
 L’intégration ne modifie pas le pont.
 
-### Comment la bêta 2 distingue 1 % et 100 %
+### Comment la version 0.4.0 distingue 1 % et 100 %
 
 Le défaut de conversion existe aussi en mode relatif si un client écrit
 directement la caractéristique `Volume`. Lors des essais avec un ampli simulé,
@@ -58,6 +58,24 @@ sur Home Assistant 2026.10.4 et 2026.12.3, avec un ampli simulé. Le service
 de ces versions rejette les pourcentages bruts supérieurs à 1. Si le pont
 change sa conversion ou la transmission du contexte, il faudra revérifier
 les deux extrémités de l’échelle. Ce correctif n’ajoute aucun curseur dans Maison.
+
+### Essais sur l’AIR AMP
+
+La 0.4.0 stable reprend le code de la 0.4.0b2 testé sur un AIR AMP avec le
+firmware 124. Deux essais distincts ont permis de vérifier les corrections.
+
+- Sur un Mac, le code du récepteur HomeKit de Core 2026.12.3 a reçu une
+  écriture de 1 % sur la caractéristique `Volume`. L’ampli est passé de
+  3 à 1 sur 90 en une seule écriture. Les pas + et − ont donné 2 puis 1.
+  Un aller-retour USB → Optique → USB en sourdine a laissé le volume à
+  zéro après le retrait de la sourdine.
+- Depuis la fiche déjà jumelée de Maison sur Mac, le passage USB → Optique
+  a ramené le volume de 3 à 1. Le retour sur USB a conservé le niveau 1.
+  L’ampli a confirmé ces valeurs. Les empreintes des fichiers de jumelage
+  et d’identifiants HomeKit sont restées identiques après la mise à jour.
+
+Ces essais ont utilisé le pont existant pour la sélection des sources.
+La tuile facultative est restée désactivée.
 
 ## Protocole local observé
 

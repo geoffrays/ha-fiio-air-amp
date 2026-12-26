@@ -2,9 +2,9 @@
 
 [Guide en français](README.fr.md) · [Changelog](CHANGELOG.md)
 
-Control the FiiO AIR AMP over your own network: volume, mute, inputs and what is
-playing. No cloud, no account. It also adds a tile to Apple
-Home that shows the current song.
+Control volume, mute and inputs on your FiiO AIR AMP over your local network.
+No cloud or account is required. An optional Apple Home tile can display the
+current song.
 
 This is an independent project. It is not affiliated with FiiO.
 
@@ -26,6 +26,10 @@ The Apple columns describe the [tile of this integration](#apple-home).
 ## Install
 
 You need Home Assistant 2026.10 or later and a fixed local address for the amplifier.
+
+**Already using the integration?** Update the files and restart Home Assistant.
+Keep the existing entry. If you already use HomeKit Bridge, leave the optional
+Apple Home tile off to preserve the pairing and avoid a duplicate.
 
 1. In HACS, add `https://github.com/geoffrays/ha-fiio-air-amp` as a custom
    repository of type **Integration**, then download **FiiO AIR AMP**.
@@ -85,8 +89,8 @@ cannot know the title. Tell the integration what is connected:
 
 ## Apple Home
 
-The integration publishes its own tile. Under the name of the amplifier, it shows
-the current song, or the input when nothing plays.
+The optional tile shows the current song or the active input. It uses a
+separate pairing. Follow these steps only if you want to use that tile.
 
 1. Open **Configure → Apple Home tile** and turn it on.
 2. Open **Configure → Pair with Apple Home** to see the QR code.
@@ -144,7 +148,9 @@ The player also has the attributes `volume_raw`, `volume_max`, `input_id` and
 | Connection reuse, limits, volume restored after an input change | Simulator |
 | Apple Home tile | Paired with a HomeKit client over the network, on Home Assistant 2026.12.3. Not yet checked in the Apple Home app |
 | moOde | Replies written from the source code of moOde 10.3.7 |
-| HomeKit Bridge | Home Assistant 2026.10.4 and 2026.12.3 receiver code with a simulated amplifier |
+| Automated suite | 128 tests passed on each of Core 2026.10.4 and 2026.12.3 with a simulated amplifier. |
+| HomeKit Bridge | On a real AIR AMP, a 1% request through the receiver code produced 1/90. |
+| Existing Apple Home pairing | Verified on upgrade from 0.3.0 to 0.4.0b2. The same tile switched USB → Optical → USB. The amplifier reported 3 → 1 → 1 out of 90. |
 | Song information and equalizer | Documented for the K17, not confirmed on the AIR AMP |
 
 Research notes, in French: [protocol and firmware](docs/firmware-air-amp.fr.md),

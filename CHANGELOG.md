@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0 — 2026-12-27
+
+- Add optional infrared standby and wake to the existing media player and
+  HomeKit power button. Existing pairings and source identifiers stay in place.
+- Use a FLIRC on moOde with USB feedback, or a button or script plus an
+  independent binary sensor. Setup checks feedback without sending a command.
+- Keep a confirmed sleeping amp available for wake. Refuse ambiguous commands
+  and suppress duplicate presses. Infrared stays disabled until configured.
+- Verified standby and wake from Apple Home on Mac and Home Assistant with
+  the original HomeKit Bridge pairing, a FLIRC USB Gen2 running 4.6.5 and
+  an AIR AMP on USB. Other inputs require checking USB feedback first.
+
+[Infrared setup](docs/infrared.md) · [Guide en français](docs/infrared.fr.md)
+
 ## 0.4.1 — 2026-12-27
 
 - Classify the AIR AMP under Speakers & audio with local network connectivity.

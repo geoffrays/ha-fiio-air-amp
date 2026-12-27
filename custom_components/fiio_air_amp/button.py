@@ -32,6 +32,10 @@ class VolumeButton(AirAmpEntity, ButtonEntity):
         super().__init__(coordinator, key)
         self._direction = direction
 
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.data is not None
+
     async def async_press(self) -> None:
         """Send one step."""
         coordinator = self.coordinator

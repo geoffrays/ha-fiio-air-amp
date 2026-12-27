@@ -11,6 +11,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_HOST
 from homeassistant.core import callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
@@ -29,6 +30,9 @@ from homeassistant.helpers.selector import (
 import voluptuous as vol
 
 from .const import (
+    CONF_IR_BUTTON,
+    CONF_IR_HOST,
+    CONF_IR_SENSOR,
     CONF_KEEP_CONNECTED,
     CONF_LINKED_PLAYERS,
     CONF_MAX_LEVEL,
@@ -48,6 +52,7 @@ from .const import (
 )
 from .coordinator import AirAmpConfigEntry
 from .moode import Moode, MoodeError
+from .power import Infrared, ir_address
 from .protocol import (
     LINK_ERRORS,
     MAX_LEVEL,
@@ -171,7 +176,7 @@ class AirAmpOptionsFlow(OptionsFlowWithReload):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Choose what to configure."""
-        menu = ["volume", "moode", "players", "apple_home"]
+        menu = ["volume", "infrared", "moode", "players", "apple_home"]
         if self._tile and not self._tile.paired:
             menu.insert(0, "pairing")
         return self.async_show_menu(step_id="init", menu_options=menu)
@@ -180,6 +185,73 @@ class AirAmpOptionsFlow(OptionsFlowWithReload):
     def _tile(self) -> Any:
         return getattr(self.config_entry, "runtime_data", None) and (
             self.config_entry.runtime_data.tile
+        )
+
+    async def async_step_infrared(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Check feedback without ever firing an IR command during setup."""
+        keys = (CONF_IR_HOST, CONF_IR_BUTTON, CONF_IR_SENSOR)
+        options = self.config_entry.options
+        errors = {}
+        if user_input is not None:
+            data = {k: v for k, v in options.items() if k not in keys}
+            host, button, sensor = ((user_input.get(k) or "").strip() for k in keys)
+            if (host and (button or sensor)) or bool(button) != bool(sensor):
+                errors["base"] = "ir_combination"
+            elif host:
+                try:
+                    data[CONF_IR_HOST] = ir_address(host)
+                except ValueError:
+                    errors[CONF_IR_HOST] = "invalid_host"
+            elif button:
+                data.update({CONF_IR_BUTTON: button, CONF_IR_SENSOR: sensor})
+                selected = er.async_get(self.hass).async_get(button)
+                if (
+                    not self.hass.states.get(button)
+                    or (
+                        selected
+                        and selected.config_entry_id == self.config_entry.entry_id
+                    )
+                    or button.split(".", 1)[0] not in ("script", "button")
+                    or not sensor.startswith("binary_sensor.")
+                ):
+                    errors["base"] = "ir_combination"
+            if not errors and (host or button):
+                try:
+                    powered = await Infrared(self.hass, data).powered()
+                except HomeAssistantError:
+                    errors["base"] = "ir_feedback"
+                else:
+                    current = getattr(self.config_entry, "runtime_data", None)
+                    if (
+                        current
+                        and current.last_update_success
+                        and current.data is not None
+                        and not powered
+                    ):
+                        errors["base"] = "ir_mismatch"
+            if not errors:
+                return self.async_create_entry(data=data)
+        return self.async_show_form(
+            step_id="infrared",
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema(
+                    {
+                        vol.Optional(CONF_IR_HOST): str,
+                        vol.Optional(CONF_IR_BUTTON): EntitySelector(
+                            EntitySelectorConfig(domain=["button", "script"])
+                        ),
+                        vol.Optional(CONF_IR_SENSOR): EntitySelector(
+                            EntitySelectorConfig(domain="binary_sensor")
+                        ),
+                    }
+                ),
+                user_input
+                if user_input is not None
+                else {k: options[k] for k in keys if k in options},
+            ),
+            errors=errors,
         )
 
     async def async_step_apple_home(

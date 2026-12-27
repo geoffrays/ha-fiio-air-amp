@@ -5,7 +5,7 @@
 **Résultat sur le SoC 124** — La mise en veille manuelle interrompt FiiO Link.
 Les deux essais de réveil par paquet magique n’ont donné aucun retour réseau.
 Le lecteur Home Assistant reste donc indisponible lorsqu’il perd la connexion.
-Aucune commande de veille ou de réveil n’a été intégrée.
+Aucune commande de veille ou de réveil par Wi-Fi n’a été identifiée sur cet appareil. La [solution infrarouge facultative](infrared.fr.md) utilise un émetteur externe.
 
 L’analyse des exécutables porte exclusivement sur le **K17 v265**. Nous
 n’avons pas obtenu d’image système AIR AMP. Aucun binaire du constructeur

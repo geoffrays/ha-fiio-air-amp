@@ -76,7 +76,7 @@ async def async_setup_entry(
 
 
 class Receiver(AirAmpEntity, MediaPlayerEntity):
-    """Report connectivity as availability, because standby has no signal."""
+    """Keep one receiver, including while its infrared power option is active."""
 
     _attr_name = None
     _attr_device_class = MediaPlayerDeviceClass.RECEIVER
@@ -93,6 +93,10 @@ class Receiver(AirAmpEntity, MediaPlayerEntity):
         # HomeKit rebuilds the accessory when the features change, so they do
         # not depend on the current input.
         self._attr_supported_features = VOLUME_FEATURES
+        if self.coordinator.ir:
+            self._attr_supported_features |= (
+                MediaPlayerEntityFeature.TURN_ON | MediaPlayerEntityFeature.TURN_OFF
+            )
         if self._linked or self.coordinator.moode.client:
             self._attr_supported_features |= TRANSPORT_FEATURES
 
@@ -119,7 +123,11 @@ class Receiver(AirAmpEntity, MediaPlayerEntity):
 
     @property
     def _linked_id(self) -> str | None:
-        return self._linked.get(self.coordinator.data.input_id)
+        return (
+            self._linked.get(self.coordinator.data.input_id)
+            if self.coordinator.data
+            else None
+        )
 
     @property
     def _linked_state(self) -> State | None:
@@ -136,7 +144,11 @@ class Receiver(AirAmpEntity, MediaPlayerEntity):
         if coordinator.moode.selected:
             moode = coordinator.moode
             return moode.data if moode.last_update_success else None
-        if self._linked_state or coordinator.data.input_id not in METADATA_SOURCES:
+        if (
+            not coordinator.data
+            or self._linked_state
+            or coordinator.data.input_id not in METADATA_SOURCES
+        ):
             return None
         return coordinator.data.track
 
@@ -151,6 +163,8 @@ class Receiver(AirAmpEntity, MediaPlayerEntity):
     @property
     def state(self) -> MediaPlayerState:
         """Return playback when known, otherwise that the amplifier answers."""
+        if self.coordinator.data is None:
+            return MediaPlayerState.OFF
         track = self._track
         if track and track.playing:
             return MediaPlayerState.PLAYING
@@ -168,26 +182,30 @@ class Receiver(AirAmpEntity, MediaPlayerEntity):
         return MediaPlayerState.ON
 
     @property
-    def volume_level(self) -> float:
+    def volume_level(self) -> float | None:
         """Return the level on the scale of the amplifier."""
         data = self.coordinator.data
-        return data.volume / data.maximum
+        return data.volume / data.maximum if data else None
 
     @property
-    def volume_step(self) -> float:
+    def volume_step(self) -> float | None:
         """Return the configured step."""
-        return self.coordinator.volume_step / self.coordinator.data.maximum
+        return (
+            self.coordinator.volume_step / self.coordinator.data.maximum
+            if self.coordinator.data
+            else None
+        )
 
     @property
     def is_volume_muted(self) -> bool | None:
         """Return the native mute."""
-        return self.coordinator.data.muted
+        return self.coordinator.data.muted if self.coordinator.data else None
 
     @property
-    def source(self) -> str:
+    def source(self) -> str | None:
         """Return the current input."""
         data = self.coordinator.data
-        return self._sources.get(data.input_id, data.source)
+        return self._sources.get(data.input_id, data.source) if data else None
 
     @property
     def media_content_type(self) -> MediaType | None:
@@ -243,12 +261,22 @@ class Receiver(AirAmpEntity, MediaPlayerEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return the values shown on the display of the amplifier."""
         data = self.coordinator.data
+        if data is None:
+            return {}
         return {
             "volume_raw": data.volume,
             "volume_max": data.maximum,
             "input_id": data.input_id,
             "input_label": self.source,
         }
+
+    async def async_turn_on(self) -> None:
+        """Wake using the optional IR output."""
+        await self.coordinator.async_power(True, self._context)
+
+    async def async_turn_off(self) -> None:
+        """Request standby, leaving mute independent."""
+        await self.coordinator.async_power(False, self._context)
 
     async def async_set_volume_level(self, volume: float) -> None:
         """Disambiguate a raw 1% from HomeKit Bridge and a native HA 100%."""

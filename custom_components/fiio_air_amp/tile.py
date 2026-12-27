@@ -85,7 +85,7 @@ class Receiver(Accessory):
     def __init__(self, driver: AccessoryDriver, tile: Tile) -> None:
         """Declare the services in a fixed order, which HomeKit relies on."""
         super().__init__(driver, NAME, aid=1)
-        firmware = tile.coordinator.data.firmware
+        firmware = tile.coordinator.data.firmware if tile.coordinator.data else None
         self.set_info_service(
             manufacturer="FiiO",
             model="AIR AMP",
@@ -102,7 +102,7 @@ class Receiver(Accessory):
         )
         self.input = television.configure_char(
             "ActiveIdentifier",
-            value=tile.coordinator.data.input_id,
+            value=tile.coordinator.data.input_id if tile.coordinator.data else 1,
             setter_callback=tile.set_input,
         )
         speaker = self.add_preload_service(
@@ -253,9 +253,14 @@ class Tile:
         if not self.accessory or not self.coordinator.last_update_success:
             return
         data = self.coordinator.data
+        if self.coordinator.ir:
+            self.accessory.active.set_value(int(data is not None))
+        if data is None:
+            return
         if not data.muted:
             self._off = False
-        self.accessory.active.set_value(0 if self._off else 1)
+        if not self.coordinator.ir:
+            self.accessory.active.set_value(0 if self._off else 1)
         self.accessory.mute.set_value(bool(data.muted))
         self.accessory.volume.set_value(round(data.volume * 100 / data.maximum))
         if data.input_id in self.sources:
@@ -283,7 +288,7 @@ class Tile:
     def _publish_song(self, _now: Any) -> None:
         self._cancel_song = None
         assert self.accessory and self.driver
-        current = self.coordinator.data.input_id
+        current = self.coordinator.data.input_id if self.coordinator.data else None
         song = self._song_name()
         changed = False
         for code, char in self.accessory.names.items():
@@ -315,8 +320,10 @@ class Tile:
 
     @callback
     def set_active(self, value: int) -> None:
-        """Mute instead of turning off, because no standby command is known."""
-        if not value:
+        """Retain the original mute behaviour unless IR is enabled."""
+        if self.coordinator.ir:
+            self._run(self.coordinator.async_power(bool(value)))
+        elif not value:
             self._run(self._turn_off())
         elif self._off:
             self.set_mute(False)
@@ -361,7 +368,7 @@ class Tile:
     def press_key(self, value: int) -> None:
         """Left and right change the input, up and down change the song."""
         codes = list(self.sources)
-        current = self.coordinator.data.input_id
+        current = self.coordinator.data.input_id if self.coordinator.data else None
         if value in (KEY_LEFT, KEY_RIGHT) and current in codes:
             move = 1 if value == KEY_RIGHT else -1
             self.set_input(codes[(codes.index(current) + move) % len(codes)])

@@ -41,7 +41,8 @@
           "moode": "moOde player",
           "players": "Other players",
           "apple_home": "Apple Home tile",
-          "volume": "Volume and connection"
+          "volume": "Volume and connection",
+          "infrared": "Infrared power"
         }
       },
       "volume": {
@@ -102,11 +103,26 @@
           "moode_host": "Leave empty to stop using moOde.",
           "moode_input": "The input that receives the sound of moOde."
         }
+      },
+      "infrared": {
+        "title": "Infrared power",
+        "description": "Use either a prepared moOde FLIRC host or one toggle button or script with an independent binary sensor. The sensor must be on when the amp is awake. Clear all three fields to disable.",
+        "data": {
+          "ir_host": "moOde IPv4 address with FLIRC",
+          "ir_button": "Power toggle button or script",
+          "ir_sensor": "Amplifier power sensor"
+        },
+        "data_description": {
+          "ir_host": "Requires the FLIRC helper and dedicated SSH key from the guide."
+        }
       }
     },
     "error": {
       "invalid_host": "Enter a private IPv4 address or a local name.",
-      "cannot_connect_moode": "moOde does not answer at this address."
+      "cannot_connect_moode": "moOde does not answer at this address.",
+      "ir_combination": "Use only the moOde address, or a button or script together with its sensor.",
+      "ir_feedback": "Cannot read power. Check the sensor or the SSH connection and FLIRC.",
+      "ir_mismatch": "The amp answers but the sensor reports off. Check the USB cable or the sensor."
     }
   },
   "entity": {
@@ -159,6 +175,21 @@
     },
     "controlled_elsewhere": {
       "message": "Playback is controlled by the device that uses {service}."
+    },
+    "ir_unavailable": {
+      "message": "Infrared power feedback is unavailable. Check the sensor or FLIRC connection."
+    },
+    "ir_unconfirmed": {
+      "message": "Power change unconfirmed. Check the display before trying again."
+    },
+    "ir_conflict": {
+      "message": "The amp and power sensor disagree. No signal sent."
+    },
+    "ir_busy": {
+      "message": "Wait for the previous power change to finish."
+    },
+    "ir_asleep": {
+      "message": "Wake the amplifier first."
     }
   }
 }

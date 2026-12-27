@@ -13,15 +13,19 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     """Return the state, the options and the names of the reported fields."""
     coordinator = entry.runtime_data
-    status = asdict(coordinator.data)
-    status["track"] = coordinator.data.track is not None
+    if coordinator.data is not None:
+        status = asdict(coordinator.data)
+        status["track"] = coordinator.data.track is not None
+    else:
+        status = {"standby": coordinator.last_update_success}
     moode, tile = coordinator.moode, coordinator.tile
     return {
         "options": {
             key: value
             for key, value in entry.options.items()
-            if key not in ("linked_players", "moode_host")
+            if key not in ("linked_players", "moode_host") and not key.startswith("ir_")
         },
+        "infrared": coordinator.ir is not None,
         "linked_inputs": sorted(entry.options.get("linked_players", {})),
         "last_update_success": coordinator.last_update_success,
         "moode": {

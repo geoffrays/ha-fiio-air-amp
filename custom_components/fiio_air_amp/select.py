@@ -37,7 +37,7 @@ class Equalizer(AirAmpEntity, SelectEntity):
     @property
     def current_option(self) -> str | None:
         """Return the preset reported by the amplifier."""
-        code = self.coordinator.data.equalizer
+        code = self.coordinator.data.equalizer if self.coordinator.data else None
         return EQUALIZERS.get(code) if code is not None else None
 
     async def async_added_to_hass(self) -> None:

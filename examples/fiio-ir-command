@@ -1,0 +1,6 @@
+#!/bin/sh
+# Forced SSH command. Never evaluate client input as a shell command.
+case "${SSH_ORIGINAL_COMMAND-}" in
+    status|on|off) exec /usr/bin/sudo -n /usr/bin/python3 -IB /usr/local/lib/fiio-ir/flirc_moode.py "$SSH_ORIGINAL_COMMAND" ;;
+    *) exit 64 ;;
+esac

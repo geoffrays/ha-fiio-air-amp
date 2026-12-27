@@ -1,10 +1,10 @@
 # FiiO AIR AMP pour Home Assistant
 
-[English guide](README.md) · [Installation](#installation) · [Mises à jour](#mises-à-jour) · [Journal des versions](CHANGELOG.md)
+[English guide](README.md) · [Installation](#installation) · [Mises à jour](#mises-à-jour) · [Veille infrarouge](docs/infrared.fr.md) · [Journal des versions](CHANGELOG.md)
 
 Pilote le volume, la sourdine et les entrées du FiiO AIR AMP sur ton réseau
-local, sans cloud ni compte. Une tuile facultative permet d’afficher le
-morceau en cours dans Apple Maison.
+local, sans cloud ni compte. Ajoute la veille et le réveil avec un émetteur
+infrarouge. Une tuile facultative affiche le morceau en cours dans Apple Maison.
 
 Ce projet est indépendant. Il n’est pas affilié à FiiO.
 
@@ -14,12 +14,12 @@ Ce projet est indépendant. Il n’est pas affilié à FiiO.
 | --- | --- | --- | --- |
 | Régler le volume avec un curseur | Oui | Non, Maison n’en propose pas | Non |
 | Monter et baisser le volume | Oui | Non | Touches de volume de l’iPhone |
-| Couper le son | Oui | Bouton d’alimentation de la tuile | Oui |
+| Couper le son | Oui | Bouton de la tuile si l’infrarouge est désactivé | Oui |
 | Choisir l’une des sept entrées | Oui | Oui | Gauche et droite |
 | Voir le titre et l’artiste | Oui | Oui, sous le nom de la tuile | Non |
 | Voir la pochette | Oui | Non | Non |
 | Lecture, pause, suivant | Avec moOde ou un lecteur associé | Non | Oui, avec moOde ou un lecteur associé |
-| Veille et réveil | Aucune commande réseau connue | Non | Non |
+| Veille et réveil | Avec l’option infrarouge | Bouton d’alimentation avec cette option | Non vérifié |
 
 Les colonnes Apple décrivent la [tuile de cette intégration](#apple-maison).
 
@@ -126,6 +126,31 @@ peut donc pas connaître le titre. Indique à l’intégration ce qui est branch
   Home Assistant branché sur cette entrée, par exemple un téléviseur. Son titre et
   sa pochette apparaissent sur le lecteur FiiO, qui lui transmet les commandes.
 
+## Veille et réveil par infrarouge
+
+Depuis la 0.5.0, ouvre **FiiO AIR AMP → Configurer → Veille infrarouge**.
+L’option est désactivée par défaut. Consulte le [guide pas à pas](docs/infrared.fr.md)
+pour choisir une méthode et vérifier le retour d’état.
+
+- **FLIRC sur moOde**. Prépare [la clé et la liaison SSH](docs/infrared.fr.md)
+  et saisis uniquement l’adresse IPv4 de moOde. Garde l’ampli relié en USB à
+  moOde et la clé en vue de la façade. Vérifie que le périphérique USB de
+  l’ampli reste présent sur chaque entrée utilisée et disparaît en veille.
+- **Autre émetteur**. Choisis un bouton ou un script qui envoie un seul appui
+  sur Marche/Veille et un capteur binaire indépendant, actif si l’ampli est
+  allumé. Évite un simple test réseau ou un état déduit du dernier ordre.
+
+Le lecteur existant reçoit les actions Marche et Arrêt. **Si tu as déjà
+le pont HomeKit, garde-le et laisse la tuile facultative désactivée.**
+Le bouton de ta fiche Maison utilise alors l’infrarouge. La sourdine reste
+disponible dans la télécommande. Vérifie les scènes qui utilisent ce bouton.
+
+L’interrupteur physique doit rester enclenché. Attends que l’état se stabilise
+et laisse au moins 12 secondes entre deux ordres opposés. La touche bascule
+l’état, donc l’intégration ne répète jamais automatiquement un appui.
+En cas d’échec, vérifie l’afficheur, le trajet infrarouge et l’USB avant de
+réessayer. Pour désactiver l’option, vide les trois champs et valide.
+
 ## Apple Maison
 
 La tuile facultative affiche le morceau en cours ou l’entrée active. Elle
@@ -144,7 +169,7 @@ cette suggestion. Elle disparaît après le jumelage.
 | Commande | Effet |
 | --- | --- |
 | Liste des entrées | Change l’entrée. L’entrée active porte le titre du morceau. |
-| Bouton d’alimentation | Coupe puis rétablit le son. Aucune commande de veille n’est connue. |
+| Bouton d’alimentation | Veille et réveil avec l’option infrarouge. Sinon, coupe puis rétablit le son sur cette tuile facultative. |
 | Touches de volume de l’iPhone, dans la télécommande du Centre de contrôle | Un appui chacune |
 | Gauche et droite dans la télécommande | Entrée précédente et suivante |
 | Haut et bas dans la télécommande | Morceau suivant et précédent |
@@ -171,8 +196,7 @@ Le lecteur possède aussi les attributs `volume_raw`, `volume_max`, `input_id` e
 
 ## En cas de problème
 
-- **Indisponible.** L’ampli est éteint, en veille, hors du réseau ou utilisé par
-  FiiO Control. Il accepte un seul client à la fois.
+- **Indisponible.** Vérifie le réseau et ferme FiiO Control. L’ampli accepte un seul client à la fois. Avec l’option infrarouge, une veille confirmée apparaît comme éteinte. Sans cette option, elle rend le lecteur indisponible.
 - **Commande non confirmée.** L’intégration ne répète jamais une commande. Elle
   relit l’ampli et signale un écart. Vérifie son afficheur.
 - **Nouvelle adresse.** Utilise **Reconfigurer** dans le menu de l’intégration.
@@ -188,7 +212,8 @@ Le lecteur possède aussi les attributs `volume_raw`, `volume_max`, `input_id` e
 | Connexion réutilisée, limites, volume rétabli après un changement d’entrée | Simulateur |
 | Tuile Apple Maison | Jumelée avec un client HomeKit par le réseau, sur Home Assistant 2026.12.3. Pas encore vérifiée dans l’app Maison |
 | moOde | Réponses écrites d’après le code source de moOde 10.3.7 |
-| Tests automatisés | 128 tests réussis avec un ampli simulé sur chacune des versions 2026.10.4 et 2026.12.3 de Core. |
+| Veille infrarouge | Deux cycles complets sur USB avec FLIRC Gen2 4.6.5 et Core 2026.12.3, un depuis Maison sur Mac et un depuis Home Assistant. Fiche du pont existant conservée. |
+| Tests automatisés | 149 tests réussis avec un ampli simulé sur chacune des versions 2026.10.4 et 2026.12.3 de Core. |
 | Pont HomeKit | Sur un AIR AMP réel, une consigne de 1 % via le code du récepteur a donné 1/90. |
 | Jumelage Maison existant | Conservé lors du passage de la 0.3.0 à la 0.4.0b2. La même fiche a permis le passage USB → Optique → USB. L’ampli a indiqué 3 → 1 → 1 sur 90. |
 | Installation via le Marketplace | Avec Home Assistant 2026.12.3, le passage de la 0.4.0 manuelle au Marketplace a conservé le lecteur et le jumelage HomeKit. Après redémarrage, Maison affichait une seule fiche pour l’ampli. |
@@ -206,12 +231,12 @@ pytest --cov
 
 Les tests utilisent un simulateur local. Ils ne contactent jamais un ampli.
 
-Pour la bêta 2, le premier essai utilise Python 3.14 et
+Pour la 0.5.0, le premier essai utilise Python 3.14 et
 `pytest-homeassistant-custom-component==0.13.375`, qui impose Core 2026.10.4.
 Le second utilise un environnement distinct avec Core 2026.12.3 et SQLAlchemy
-2.1.9. Dans cet environnement, l’outil de test importe `_clear_logger_overwrites`
-depuis `homeassistant.components.logger.helpers` et charge `homeassistant` avant
-pytest pour l’alias HTTPX. Les deux essais utilisent le code d’origine du pont
+2.1.9. Dans cet environnement, le lanceur de tests charge `homeassistant` avant
+pytest pour l’alias HTTPX et fournit une fonction de compatibilité vide pour
+`_clear_logger_overwrites`, absente de cette version de Core. Les deux essais utilisent le code d’origine du pont
 HomeKit et du lecteur multimédia de chaque version de Core.
 
 ## Remerciements

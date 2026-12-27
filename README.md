@@ -1,10 +1,10 @@
 # FiiO AIR AMP for Home Assistant
 
-[Guide en français](README.fr.md) · [Install](#install) · [Updates](#updates) · [Changelog](CHANGELOG.md)
+[Guide en français](README.fr.md) · [Install](#install) · [Updates](#updates) · [Infrared power](docs/infrared.md) · [Changelog](CHANGELOG.md)
 
 Control volume, mute and inputs on your FiiO AIR AMP over your local network.
-No cloud or account is required. An optional Apple Home tile can display the
-current song.
+Add standby and wake with an optional infrared transmitter. No cloud or
+account is required. An optional Apple Home tile can display the current song.
 
 This is an independent project. It is not affiliated with FiiO.
 
@@ -14,12 +14,12 @@ This is an independent project. It is not affiliated with FiiO.
 | --- | --- | --- | --- |
 | Set the volume with a slider | Yes | No, Apple Home offers none | No |
 | Volume up and down | Yes | No | iPhone volume keys |
-| Mute | Yes | Power button of the tile | Yes |
+| Mute | Yes | Tile power button when IR is disabled | Yes |
 | Choose one of seven inputs | Yes | Yes | Left and right |
 | See the title and artist | Yes | Yes, under the name of the tile | No |
 | See the cover | Yes | No | No |
 | Play, pause, next | With moOde or a linked player | No | Yes, with moOde or a linked player |
-| Standby and wake | No known network command | No | No |
+| Standby and wake | Optional infrared control | Power button with IR enabled | Untested |
 
 The Apple columns describe the [tile of this integration](#apple-home).
 
@@ -121,6 +121,30 @@ cannot know the title. Tell the integration what is connected:
   Assistant player connected to that input, such as a television. Its title and
   cover appear on the FiiO player, which sends it the playback commands.
 
+## Optional infrared power
+
+In 0.5.0 or later, open **FiiO AIR AMP → Configure → Infrared power**.
+This feature starts disabled. Use the [setup guide](docs/infrared.md)
+to choose one method and verify power feedback.
+
+- **FLIRC on moOde**. Follow the [setup guide](docs/infrared.md) and enter
+  only the moOde IPv4 address. Leave the amp attached to moOde over USB and
+  keep the front panel in sight of the transmitter. Check that the USB device
+  remains present on every input you use and disappears in standby.
+- **Other emitter**. Select a button or script that sends one power toggle
+  and an independent binary sensor that is on when the amp is awake.
+  A ping or a copy of the last requested state is insufficient.
+
+The existing player gains turn-on and turn-off actions. **If you already
+use HomeKit Bridge, keep it and leave the separate tile disabled.** The
+same power button sends infrared commands. Mute remains available in the
+remote. Review scenes that use the power button.
+
+Keep the hardware switch on. Allow the status to settle and wait at least
+12 seconds between opposite commands. The key toggles power, so the
+integration never retries a press automatically. Check the display, IR path
+and USB cable before retrying. To disable, clear all three fields and save.
+
 ## Apple Home
 
 The optional tile shows the current song or the active input. It uses a
@@ -138,7 +162,7 @@ suggestion. It ends after the pairing.
 | Control | Effect |
 | --- | --- |
 | Input list | Changes the input. The current one carries the title of the song. |
-| Power button | Mutes, then restores the sound. No standby command is known. |
+| Power button | Standby and wake with infrared enabled. Otherwise toggles mute on this optional tile. |
 | iPhone volume keys, in the Control Center remote | One press each |
 | Left and right in the remote | Previous and next input |
 | Up and down in the remote | Next and previous song |
@@ -165,8 +189,7 @@ The player also has the attributes `volume_raw`, `volume_max`, `input_id` and
 
 ## When something goes wrong
 
-- **Unavailable.** The amplifier is off, in standby, away from the network, or
-  used by FiiO Control. It accepts one client at a time.
+- **Unavailable.** Check the network and close FiiO Control. The amp accepts one client at a time. Confirmed standby appears as off with infrared enabled and unavailable otherwise.
 - **Command not confirmed.** The integration never repeats a command. It reads
   the amplifier again and reports a difference. Check the display.
 - **New address.** Use **Reconfigure** in the menu of the integration. Do not
@@ -182,7 +205,8 @@ The player also has the attributes `volume_raw`, `volume_max`, `input_id` and
 | Connection reuse, limits, volume restored after an input change | Simulator |
 | Apple Home tile | Paired with a HomeKit client over the network, on Home Assistant 2026.12.3. Not yet checked in the Apple Home app |
 | moOde | Replies written from the source code of moOde 10.3.7 |
-| Automated suite | 128 tests passed on each of Core 2026.10.4 and 2026.12.3 with a simulated amplifier. |
+| Infrared power | Two complete USB standby/wake cycles with FLIRC Gen2 4.6.5 and Core 2026.12.3, one from Apple Home on Mac and one from Home Assistant. Original HomeKit Bridge tile retained. |
+| Automated suite | 149 tests passed on each of Core 2026.10.4 and 2026.12.3 with a simulated amplifier. |
 | HomeKit Bridge | On a real AIR AMP, a 1% request through the receiver code produced 1/90. |
 | Existing Apple Home pairing | Verified on upgrade from 0.3.0 to 0.4.0b2. The same tile switched USB → Optical → USB. The amplifier reported 3 → 1 → 1 out of 90. |
 | Marketplace installation | On Home Assistant 2026.12.3, switching a manual 0.4.0 installation to the Marketplace preserved the existing player and HomeKit Bridge pairing. Apple Home showed a single receiver after restart. |
@@ -200,12 +224,12 @@ pytest --cov
 
 The tests use a local simulator. They never contact an amplifier.
 
-For beta 2, the standard test run used Python 3.14 and
+For 0.5.0, the standard test run used Python 3.14 and
 `pytest-homeassistant-custom-component==0.13.375`, which pins Core 2026.10.4.
 For the second run, a separate environment used Core 2026.12.3 with its
 SQLAlchemy 2.1.9 dependency. In that environment only, the test helper
-imported `_clear_logger_overwrites` from `homeassistant.components.logger.helpers`
-and loaded `homeassistant` before pytest for the HTTPX alias. Both runs used
+loaded `homeassistant` before pytest for the HTTPX alias and supplied a
+no-op compatibility function for the removed `_clear_logger_overwrites`. Both runs used
 the unmodified HomeKit Bridge and media player code from their Core versions.
 
 ## Thanks

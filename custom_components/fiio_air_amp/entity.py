@@ -23,5 +23,5 @@ class AirAmpEntity(CoordinatorEntity[AirAmpCoordinator]):
             name=NAME,
             manufacturer="FiiO",
             model="AIR AMP",
-            sw_version=coordinator.data.firmware,
+            sw_version=coordinator.data.firmware if coordinator.data else None,
         )

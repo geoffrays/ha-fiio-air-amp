@@ -41,7 +41,8 @@
           "moode": "Lecteur moOde",
           "players": "Autres lecteurs",
           "apple_home": "Tuile Apple Maison",
-          "volume": "Volume et connexion"
+          "volume": "Volume et connexion",
+          "infrared": "Veille infrarouge"
         }
       },
       "volume": {
@@ -102,11 +103,26 @@
           "moode_host": "Laisse vide pour ne plus utiliser moOde.",
           "moode_input": "L’entrée qui reçoit le son de moOde."
         }
+      },
+      "infrared": {
+        "title": "Veille infrarouge",
+        "description": "Choisis soit moOde avec la FLIRC configurée, soit un bouton ou script qui envoie une seule impulsion et un capteur indépendant. Ce capteur doit être actif quand l’ampli est allumé. Efface les trois champs pour désactiver la fonction.",
+        "data": {
+          "ir_host": "Adresse IPv4 de moOde avec FLIRC",
+          "ir_button": "Bouton ou script Marche/Veille",
+          "ir_sensor": "Capteur d’alimentation de l’ampli"
+        },
+        "data_description": {
+          "ir_host": "Nécessite le programme FLIRC et la clé SSH dédiée du guide."
+        }
       }
     },
     "error": {
       "invalid_host": "Indique une adresse IPv4 privée ou un nom local.",
-      "cannot_connect_moode": "moOde ne répond pas à cette adresse."
+      "cannot_connect_moode": "moOde ne répond pas à cette adresse.",
+      "ir_combination": "Indique uniquement l’adresse moOde, ou associe un bouton ou script à son capteur.",
+      "ir_feedback": "État inaccessible. Vérifie le capteur ou la liaison SSH et la clé FLIRC.",
+      "ir_mismatch": "L’ampli répond mais le capteur le voit éteint. Vérifie sa liaison USB ou le capteur."
     }
   },
   "entity": {
@@ -159,6 +175,21 @@
     },
     "controlled_elsewhere": {
       "message": "La lecture est commandée par l’appareil qui utilise {service}."
+    },
+    "ir_unavailable": {
+      "message": "État de l’ampli indisponible. Vérifie le capteur ou la liaison FLIRC."
+    },
+    "ir_unconfirmed": {
+      "message": "Changement d’état non confirmé. Vérifie l’afficheur avant un nouvel essai."
+    },
+    "ir_conflict": {
+      "message": "L’ampli et le capteur se contredisent. Aucun signal envoyé."
+    },
+    "ir_busy": {
+      "message": "Attends la fin du changement d’état précédent."
+    },
+    "ir_asleep": {
+      "message": "Réveille l’ampli au préalable."
     }
   }
 }

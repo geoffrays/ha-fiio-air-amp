@@ -1,6 +1,6 @@
 # FiiO AIR AMP pour Home Assistant
 
-[English guide](README.md) · [Journal des versions](CHANGELOG.md)
+[English guide](README.md) · [Installation](#installation) · [Mises à jour](#mises-à-jour) · [Journal des versions](CHANGELOG.md)
 
 Pilote le volume, la sourdine et les entrées du FiiO AIR AMP sur ton réseau
 local, sans cloud ni compte. Une tuile facultative permet d’afficher le
@@ -25,22 +25,57 @@ Les colonnes Apple décrivent la [tuile de cette intégration](#apple-maison).
 
 ## Installation
 
-Il faut Home Assistant 2026.10 ou plus récent et une adresse locale fixe pour l’ampli.
+Il faut Home Assistant 2026.10 ou plus récent et une adresse IPv4 locale fixe
+pour l’ampli. **Ampli déjà configuré ?** Consulte les [mises à jour](#mises-à-jour)
+pour conserver ton entrée et ton jumelage Apple Maison.
 
-**L’intégration est déjà installée ?** Mets à jour les fichiers et redémarre
-Home Assistant. Garde l’entrée existante. Si tu utilises déjà le pont HomeKit,
-laisse la tuile facultative désactivée pour conserver le jumelage sans doublon.
+<!-- ha-marketplace:exclude-start -->
 
-1. Dans HACS, ajoute `https://github.com/geoffrays/ha-fiio-air-amp` comme dépôt
-   personnalisé de type **Intégration**, puis télécharge **FiiO AIR AMP**.
-   Pour une installation manuelle, copie `custom_components/fiio_air_amp` dans
-   `/config/custom_components/`.
-2. Redémarre Home Assistant.
-3. Ouvre **Paramètres → Appareils et services → Ajouter une intégration** et choisis **FiiO AIR AMP**.
-4. Indique l’adresse IPv4 de l’ampli. L’ajout se contente de lire son état.
+### 1. Installer depuis Home Assistant
+
+[![Ouvrir FiiO AIR AMP dans le Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=geoffrays&repository=ha-fiio-air-amp&category=integration)
+
+Depuis Home Assistant 2026.11, le [Marketplace](https://www.home-assistant.io/integrations/marketplace/#custom-repositories)
+est intégré. Avec un compte administrateur, ouvre le lien sur la bonne instance,
+connecte GitHub si demandé et confirme l’ajout du dépôt. Sélectionne **FiiO AIR AMP
+→ Installer** et vérifie la version stable proposée.
+
+Tu peux aussi passer par **Paramètres → Marketplace → Ajouter à partir d’un lien**
+et saisir `geoffrays/ha-fiio-air-amp`. Si le type est demandé, choisis **Intégration**.
+
+**Home Assistant 2026.10** utilise encore [HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=geoffrays&repository=ha-fiio-air-amp&category=integration).
+Ajoute le dépôt, télécharge la version stable et redémarre Home Assistant.
+
+**Installation manuelle.** Copie le dossier `custom_components/fiio_air_amp`
+de la [version stable](https://github.com/geoffrays/ha-fiio-air-amp/releases/latest)
+dans `/config/custom_components/`, puis redémarre Home Assistant.
+
+### 2. Configurer un nouvel ampli
+
+[![Ajouter FiiO AIR AMP dans Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=fiio_air_amp)
+
+<!-- ha-marketplace:exclude-end -->
+
+Après l’installation, redémarre Home Assistant si demandé. Si le formulaire
+ne s’ouvre pas, va dans **Paramètres → Appareils et services → Ajouter une
+intégration → FiiO AIR AMP**. Indique l’adresse IPv4 de l’ampli.
+La configuration lit son état sans envoyer de commande.
 
 Home Assistant doit joindre le port TCP 12100 de l’ampli. Ce service n’a pas de
-mot de passe : ne l’ouvre jamais sur Internet.
+mot de passe. Ne l’ouvre jamais sur Internet.
+
+## Mises à jour
+
+**Tu avais copié les fichiers à la main ?** Sauvegarde tes modifications locales.
+Installe la version stable depuis le Marketplace une fois, puis redémarre
+Home Assistant. Conserve l’entrée FiiO existante et ferme le formulaire
+d’ajout s’il apparaît. Si tu utilises le pont HomeKit, laisse la tuile Apple
+Maison facultative désactivée pour conserver le jumelage sans doublon.
+
+**Déjà installé via le Marketplace ou HACS ?** Les nouvelles versions apparaissent
+dans **Paramètres → Mises à jour**. Pour un dépôt ajouté par lien, garde
+GitHub connecté au Marketplace. Si tu utilisais HACS, Home Assistant reprend
+automatiquement ses installations lors du passage à la 2026.11.
 
 ## Sécurité du volume
 

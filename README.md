@@ -1,6 +1,6 @@
 # FiiO AIR AMP for Home Assistant
 
-[Guide en français](README.fr.md) · [Changelog](CHANGELOG.md)
+[Guide en français](README.fr.md) · [Install](#install) · [Updates](#updates) · [Changelog](CHANGELOG.md)
 
 Control volume, mute and inputs on your FiiO AIR AMP over your local network.
 No cloud or account is required. An optional Apple Home tile can display the
@@ -25,22 +25,56 @@ The Apple columns describe the [tile of this integration](#apple-home).
 
 ## Install
 
-You need Home Assistant 2026.10 or later and a fixed local address for the amplifier.
+You need Home Assistant 2026.10 or later and a fixed local IPv4 address for
+the amplifier. **Already configured?** See [Updates](#updates) to keep your
+existing entry and Apple Home pairing.
 
-**Already using the integration?** Update the files and restart Home Assistant.
-Keep the existing entry. If you already use HomeKit Bridge, leave the optional
-Apple Home tile off to preserve the pairing and avoid a duplicate.
+<!-- ha-marketplace:exclude-start -->
 
-1. In HACS, add `https://github.com/geoffrays/ha-fiio-air-amp` as a custom
-   repository of type **Integration**, then download **FiiO AIR AMP**.
-   To install by hand, copy `custom_components/fiio_air_amp` to
-   `/config/custom_components/`.
-2. Restart Home Assistant.
-3. Open **Settings → Devices & services → Add integration** and choose **FiiO AIR AMP**.
-4. Enter the IPv4 address of the amplifier. Setup only reads its state.
+### 1. Install from Home Assistant
+
+[![Open FiiO AIR AMP in the Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=geoffrays&repository=ha-fiio-air-amp&category=integration)
+
+Home Assistant 2026.11 and later include the [Marketplace](https://www.home-assistant.io/integrations/marketplace/#custom-repositories).
+As an administrator, open the link on the correct instance, connect GitHub if
+prompted and confirm the repository. Select **FiiO AIR AMP → Install** and
+review the proposed stable version.
+
+You can also open **Settings → Marketplace → Add from link** and enter
+`geoffrays/ha-fiio-air-amp`. Select **Integration** if prompted for a type.
+
+**Home Assistant 2026.10** still uses [HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=geoffrays&repository=ha-fiio-air-amp&category=integration).
+Add the repository, download the stable release and restart Home Assistant.
+
+**Manual installation.** Copy the `custom_components/fiio_air_amp` folder
+from the [stable release](https://github.com/geoffrays/ha-fiio-air-amp/releases/latest)
+into `/config/custom_components/` and restart Home Assistant.
+
+### 2. Set up a new amplifier
+
+[![Add FiiO AIR AMP to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=fiio_air_amp)
+
+<!-- ha-marketplace:exclude-end -->
+
+After installation, restart Home Assistant if prompted. If the setup form
+does not open, go to **Settings → Devices & services → Add integration →
+FiiO AIR AMP**. Enter the amplifier’s IPv4 address. Setup only reads its state.
 
 Home Assistant must reach TCP port 12100 on the amplifier. This service has no
 password, so never open it to the Internet.
+
+## Updates
+
+**Previously installed by hand?** Back up any local changes. Install the stable
+release through the Marketplace once and restart Home Assistant. Keep the
+existing FiiO entry and dismiss any prompt to add another one. If you use
+HomeKit Bridge, leave the optional Apple Home tile off to preserve the
+pairing and avoid a duplicate.
+
+**Already installed through the Marketplace or HACS?** New versions appear
+under **Settings → Updates**. For repositories added by link, keep GitHub
+connected to the Marketplace. When upgrading to Home Assistant 2026.11, the
+Marketplace automatically takes over existing HACS installations.
 
 ## Volume safety
 

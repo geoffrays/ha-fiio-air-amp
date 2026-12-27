@@ -40,7 +40,7 @@ est intégré. Avec un compte administrateur, ouvre le lien sur la bonne instanc
 connecte GitHub si demandé et confirme l’ajout du dépôt. Sélectionne **FiiO AIR AMP
 → Installer** et vérifie la version stable proposée.
 
-Tu peux aussi passer par **Paramètres → Marketplace → Ajouter à partir d’un lien**
+Tu peux aussi passer par **Paramètres → Marketplace → Ajouter grâce à un lien**
 et saisir `geoffrays/ha-fiio-air-amp`. Si le type est demandé, choisis **Intégration**.
 
 **Home Assistant 2026.10** utilise encore [HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=geoffrays&repository=ha-fiio-air-amp&category=integration).
@@ -191,6 +191,7 @@ Le lecteur possède aussi les attributs `volume_raw`, `volume_max`, `input_id` e
 | Tests automatisés | 128 tests réussis avec un ampli simulé sur chacune des versions 2026.10.4 et 2026.12.3 de Core. |
 | Pont HomeKit | Sur un AIR AMP réel, une consigne de 1 % via le code du récepteur a donné 1/90. |
 | Jumelage Maison existant | Conservé lors du passage de la 0.3.0 à la 0.4.0b2. La même fiche a permis le passage USB → Optique → USB. L’ampli a indiqué 3 → 1 → 1 sur 90. |
+| Installation via le Marketplace | Avec Home Assistant 2026.12.3, le passage de la 0.4.0 manuelle au Marketplace a conservé le lecteur et le jumelage HomeKit. Après redémarrage, Maison affichait une seule fiche pour l’ampli. |
 | Morceau en cours et égaliseur | Documentés pour le K17, non confirmés sur l’AIR AMP |
 
 Notes de recherche : [protocole et firmware](docs/firmware-air-amp.fr.md),

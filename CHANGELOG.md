@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.1 — 2026-12-27
+
+- Classify the AIR AMP under Speakers & audio with local network connectivity.
+- Add Marketplace installation links and setup instructions in English and
+  French, including how to keep an existing HomeKit Bridge pairing.
+- Validate the integration with the Marketplace and Hassfest checks on GitHub.
+
+The amplifier controls and pairing code are unchanged from 0.4.0. Keep your
+existing Home Assistant entry when updating.
+
 ## 0.4.0 — 2026-12-26
 
 This stable release uses the same integration code as 0.4.0b2.

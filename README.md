@@ -185,6 +185,7 @@ The player also has the attributes `volume_raw`, `volume_max`, `input_id` and
 | Automated suite | 128 tests passed on each of Core 2026.10.4 and 2026.12.3 with a simulated amplifier. |
 | HomeKit Bridge | On a real AIR AMP, a 1% request through the receiver code produced 1/90. |
 | Existing Apple Home pairing | Verified on upgrade from 0.3.0 to 0.4.0b2. The same tile switched USB → Optical → USB. The amplifier reported 3 → 1 → 1 out of 90. |
+| Marketplace installation | On Home Assistant 2026.12.3, switching a manual 0.4.0 installation to the Marketplace preserved the existing player and HomeKit Bridge pairing. Apple Home showed a single receiver after restart. |
 | Song information and equalizer | Documented for the K17, not confirmed on the AIR AMP |
 
 Research notes, in French: [protocol and firmware](docs/firmware-air-amp.fr.md),

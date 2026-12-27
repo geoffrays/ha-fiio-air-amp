@@ -1,10 +1,12 @@
 {
   "domain": "fiio_air_amp",
   "name": "FiiO AIR AMP",
+  "categories": ["media_entertainment.speakers_audio"],
   "codeowners": [
     "@geoffrays"
   ],
   "config_flow": true,
+  "connectivity": ["network"],
   "dependencies": [
     "network",
     "zeroconf"

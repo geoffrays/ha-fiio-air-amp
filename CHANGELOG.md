@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.1 — 2026-12-29
+
+- Remove the experimental equalizer. Its preset codes were documented for
+  the K17 and have not been verified on the AIR AMP. The integration no longer
+  queries presets or sends commands to change them.
+- On upgrade, remove only the retired selector from the entity registry,
+  even if it was renamed or enabled. Remove any references to it from your
+  automations and dashboards. Keep the existing receiver and HomeKit pairing.
+
 ## 0.5.0 — 2026-12-27
 
 - Add optional infrared standby and wake to the existing media player and

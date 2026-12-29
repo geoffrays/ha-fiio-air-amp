@@ -66,6 +66,12 @@ mot de passe. Ne l’ouvre jamais sur Internet.
 
 ## Mises à jour
 
+**Passage à la 0.5.1.** L’égaliseur expérimental a été retiré car ses
+commandes restent à vérifier sur l’AIR AMP. Si tu l’avais activé, retire
+les références à son ancien sélecteur de tes tableaux de bord et de tes
+automatisations. Conserve l’entrée FiiO, les réglages infrarouges et le
+jumelage Maison existants.
+
 **Tu avais copié les fichiers à la main ?** Sauvegarde tes modifications locales.
 Installe la version stable depuis le Marketplace une fois, puis redémarre
 Home Assistant. Conserve l’entrée FiiO existante et ferme le formulaire
@@ -189,7 +195,6 @@ fonctionne aussi, sans le titre. Ses flèches demandent
 | --- | --- | --- |
 | Lecteur multimédia | Oui | Volume, sourdine, entrée, morceau en cours |
 | Volume plus, Volume moins | Oui | Un appui chacun |
-| Égaliseur | Non | Expérimental. Utilise les codes du K17. Indisponible si l’ampli ne répond pas. |
 
 Le lecteur possède aussi les attributs `volume_raw`, `volume_max`, `input_id` et
 `input_label`.
@@ -213,11 +218,11 @@ Le lecteur possède aussi les attributs `volume_raw`, `volume_max`, `input_id` e
 | Tuile Apple Maison | Jumelée avec un client HomeKit par le réseau, sur Home Assistant 2026.12.3. Pas encore vérifiée dans l’app Maison |
 | moOde | Réponses écrites d’après le code source de moOde 10.3.7 |
 | Veille infrarouge | Deux cycles complets sur USB avec FLIRC Gen2 4.6.5 et Core 2026.12.3, un depuis Maison sur Mac et un depuis Home Assistant. Fiche du pont existant conservée. |
-| Tests automatisés | 149 tests réussis avec un ampli simulé sur chacune des versions 2026.10.4 et 2026.12.3 de Core. |
+| Tests automatisés | 148 tests réussis avec un ampli simulé sur chacune des versions 2026.10.4 et 2026.12.3 de Core. |
 | Pont HomeKit | Sur un AIR AMP réel, une consigne de 1 % via le code du récepteur a donné 1/90. |
 | Jumelage Maison existant | Conservé lors du passage de la 0.3.0 à la 0.4.0b2. La même fiche a permis le passage USB → Optique → USB. L’ampli a indiqué 3 → 1 → 1 sur 90. |
 | Installation via le Marketplace | Avec Home Assistant 2026.12.3, le passage de la 0.4.0 manuelle au Marketplace a conservé le lecteur et le jumelage HomeKit. Après redémarrage, Maison affichait une seule fiche pour l’ampli. |
-| Morceau en cours et égaliseur | Documentés pour le K17, non confirmés sur l’AIR AMP |
+| Morceau en cours | Documenté pour le K17, à confirmer sur l’AIR AMP |
 
 Notes de recherche : [protocole et firmware](docs/firmware-air-amp.fr.md),
 [veille et réveil par Wi-Fi](docs/veille-wifi.fr.md).
@@ -231,7 +236,7 @@ pytest --cov
 
 Les tests utilisent un simulateur local. Ils ne contactent jamais un ampli.
 
-Pour la 0.5.0, le premier essai utilise Python 3.14 et
+Pour la 0.5.1, le premier essai utilise Python 3.14 et
 `pytest-homeassistant-custom-component==0.13.375`, qui impose Core 2026.10.4.
 Le second utilise un environnement distinct avec Core 2026.12.3 et SQLAlchemy
 2.1.9. Dans cet environnement, le lanceur de tests charge `homeassistant` avant

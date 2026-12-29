@@ -113,7 +113,7 @@ class AirAmpConfigFlow(ConfigFlow, domain=DOMAIN):
     """Validate the amplifier without writing any setting."""
 
     VERSION = 1
-    MINOR_VERSION = 3
+    MINOR_VERSION = 4
 
     @staticmethod
     @callback

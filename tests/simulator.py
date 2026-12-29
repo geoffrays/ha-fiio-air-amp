@@ -19,7 +19,6 @@ class Simulator:
         self.mute: object = 0
         self.input = 1
         self.identity = "0304"
-        self.equalizer: int | None = None
         self.track: dict | None = None
         self.rest = 0.0
         self.faults: dict[str, str] = {}
@@ -101,25 +100,20 @@ class Simulator:
         elif command == "0202":
             if self.track is not None:
                 reply = frame("a202", json.dumps(self.track))
-        elif command == "0639":
-            if self.equalizer is not None:
-                reply = frame("a639", f"{self.equalizer:04X}")
-        elif command in ("0502", "0716", "0657", "0690"):
+        elif command in ("0502", "0716", "0657"):
             self.writes.append((command, value))
             if fault != "ignore":
                 if command == "0502":
                     self.volume = value
                 elif command == "0716":
                     self.mute = value
-                elif command == "0690":
-                    self.equalizer = value
                 else:
                     self.input, self.mute = value, 0
                     if fault == "loud":
                         self.volume = 40
             if fault == "drop_after":
                 return False
-            tag = {"0502": "a502", "0716": "aa04", "0657": "a607", "0690": "a639"}
+            tag = {"0502": "a502", "0716": "aa04", "0657": "a607"}
             reply = frame("a60a", "000C") + frame(tag[command], payload.upper())
         else:
             self.errors.append(command)

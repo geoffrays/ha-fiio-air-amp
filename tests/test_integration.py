@@ -3,7 +3,7 @@
 import json
 import socket
 
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -22,28 +22,17 @@ from custom_components.fiio_air_amp.diagnostics import (
 )
 
 PLAYER = "media_player.fiio_air_amp"
-EQUALIZER = "select.fiio_air_amp_equalizer"
 
 
-async def setup(
-    hass: HomeAssistant, enable: bool = False, **options
-) -> MockConfigEntry:
-    """Add the integration, with its optional entities when asked."""
+async def setup(hass: HomeAssistant, **options) -> MockConfigEntry:
+    """Add a fresh integration entry."""
     entry = MockConfigEntry(
-        domain=DOMAIN, data={CONF_HOST: "127.0.0.1"}, minor_version=3, options=options
+        domain=DOMAIN,
+        data={CONF_HOST: "127.0.0.1"},
+        minor_version=config_flow.AirAmpConfigFlow.MINOR_VERSION,
+        options=options,
     )
     entry.add_to_hass(hass)
-    if enable:
-        registry = er.async_get(hass)
-        for domain, key, name in (("select", "equalizer", "equalizer"),):
-            registry.async_get_or_create(
-                domain,
-                DOMAIN,
-                f"{entry.entry_id}_{key}",
-                config_entry=entry,
-                suggested_object_id=f"fiio_air_amp_{name}",
-                disabled_by=None,
-            )
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     return entry
@@ -62,13 +51,12 @@ async def call(
 async def test_entities(hass: HomeAssistant, simulator) -> None:
     entry = await setup(hass)
     entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
-    enabled = {e.entity_id for e in entities if not e.disabled_by}
-    assert enabled == {
+    assert {e.entity_id for e in entities} == {
         PLAYER,
         "button.fiio_air_amp_volume_up",
         "button.fiio_air_amp_volume_down",
     }
-    assert len(entities) == 4
+    assert all(e.disabled_by is None for e in entities)
     assert er.async_get(hass).async_get(PLAYER).unique_id == entry.entry_id
     (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
     assert device.sw_version == "124"
@@ -140,17 +128,58 @@ async def test_setup_waits_for_the_amplifier(hass: HomeAssistant, simulator) -> 
     assert entry.state is ConfigEntryState.SETUP_RETRY
 
 
-async def test_equalizer(hass: HomeAssistant, simulator) -> None:
-    simulator.equalizer = 0xFF
-    await setup(hass, enable=True)
-    assert hass.states.get(EQUALIZER).state == "off"
-    await call(hass, "select", "select_option", EQUALIZER, option="jazz")
-    assert hass.states.get(EQUALIZER).state == "jazz"
-
-
-async def test_equalizer_without_answer(hass: HomeAssistant, simulator) -> None:
-    await setup(hass, enable=True)
-    assert hass.states.get(EQUALIZER).state == "unavailable"
+@pytest.mark.parametrize("disabled_by", [None, er.RegistryEntryDisabler.INTEGRATION])
+async def test_upgrade_retires_only_old_equalizer(hass, simulator, disabled_by) -> None:
+    """Upgrading a renamed receiver keeps its ID, options and other entries."""
+    options = {"restore_level": True, "step": 2, "ir_host": "192.168.10.8"}
+    entry = MockConfigEntry(
+        domain=DOMAIN, data={CONF_HOST: "127.0.0.1"}, minor_version=3, options=options
+    )
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    player = registry.async_get_or_create(
+        "media_player",
+        DOMAIN,
+        entry.entry_id,
+        config_entry=entry,
+        suggested_object_id="my_receiver",
+    )
+    retired = registry.async_get_or_create(
+        "select",
+        DOMAIN,
+        f"{entry.entry_id}_equalizer",
+        config_entry=entry,
+        suggested_object_id="renamed_preset",
+        disabled_by=disabled_by,
+    )
+    # HA loads all active entries for the domain when setting up the first one.
+    other = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_HOST: "127.0.0.2"},
+        minor_version=3,
+        disabled_by=ConfigEntryDisabler.USER,
+    )
+    other.add_to_hass(hass)
+    untouched = registry.async_get_or_create(
+        "select",
+        DOMAIN,
+        f"{other.entry_id}_equalizer",
+        config_entry=other,
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.minor_version == 4
+    assert entry.options == options
+    assert registry.async_get(retired.entity_id) is None
+    assert registry.async_get(untouched.entity_id) is not None
+    assert registry.async_get(player.entity_id).id == player.id
+    assert hass.states.get(player.entity_id).state == "on"
+    assert len(hass.states.get(player.entity_id).attributes["source_list"]) == 7
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert registry.async_get(retired.entity_id) is None
+    assert registry.async_get(player.entity_id).id == player.id
+    assert not {"0639", "0690"}.intersection(simulator.requests)
+    assert not simulator.writes
 
 
 async def test_native_song(hass: HomeAssistant, simulator) -> None:
@@ -345,7 +374,7 @@ async def test_upgrade_keeps_entity_and_forgets_address(
     )
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    assert (entry.unique_id, entry.minor_version) == (None, 3)
+    assert (entry.unique_id, entry.minor_version) == (None, 4)
     assert hass.states.get(old.entity_id).state == "on"
 
 
@@ -359,7 +388,7 @@ async def test_beta_upgrade_requires_fresh_restore_opt_in(hass, simulator) -> No
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    assert entry.minor_version == 3
+    assert entry.minor_version == 4
     assert entry.options == {"restore_level": False, "step": 3, "max_rise": 7}
     await call(hass, "media_player", "select_source", PLAYER, source="Optical")
     assert simulator.volume == 1

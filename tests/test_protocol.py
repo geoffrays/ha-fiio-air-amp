@@ -8,7 +8,7 @@ import pytest
 from custom_components.fiio_air_amp import protocol
 from custom_components.fiio_air_amp.protocol import ProtocolError, Track
 
-VOLUME, MUTE, INPUT, EQUALIZER = "0502", "0716", "0657", "0690"
+VOLUME, MUTE, INPUT = "0502", "0716", "0657"
 
 
 async def test_read_never_writes(amp, simulator) -> None:
@@ -121,7 +121,6 @@ async def test_invalid_requests_never_connect(amp, simulator) -> None:
         amp.step(0),
         amp.step(11),
         amp.set_level(-1),
-        amp.set_equalizer(0x42),
     ):
         with pytest.raises(ValueError):
             await call
@@ -213,15 +212,14 @@ async def test_lost_reply_is_checked_without_repeating(amp, simulator, command) 
     assert len(simulator.writes) == 1
 
 
-@pytest.mark.parametrize("command", [VOLUME, MUTE, INPUT, EQUALIZER])
+@pytest.mark.parametrize("command", [VOLUME, MUTE, INPUT])
 async def test_ignored_command_is_reported_once(amp, simulator, command) -> None:
-    simulator.volume, simulator.equalizer = 1, 0xFF
+    simulator.volume = 1
     simulator.faults[command] = "ignore"
     call = {
         VOLUME: lambda: amp.step(1),
         MUTE: lambda: amp.set_muted(True),
         INPUT: lambda: amp.select_input(2),
-        EQUALIZER: lambda: amp.set_equalizer(1),
     }[command]
     with pytest.raises(ProtocolError):
         await call()
@@ -379,12 +377,18 @@ async def test_no_song_request_on_cable_inputs(amp, simulator) -> None:
     assert "0202" not in simulator.requests
 
 
-async def test_equalizer(amp, simulator) -> None:
-    amp.read_equalizer = True
-    assert (await amp.read()).equalizer is None
-    simulator.equalizer = 0xFF
-    assert (await amp.read()).equalizer == 0xFF
-    assert (await amp.set_equalizer(0xA1)).equalizer == 0xA1
+async def test_only_verified_controls_are_sent(amp, simulator) -> None:
+    """Unsolicited preset notifications must not enable new commands."""
+    initial = await amp.read()
+    simulator.push("a639", "0001")
+    assert await amp.read() == initial
+    await amp.set_level(1)
+    await amp.set_muted(True)
+    await amp.set_muted(False)
+    await amp.select_input(2)
+    assert simulator.writes == [(VOLUME, 1), (MUTE, 1), (MUTE, 0), (INPUT, 2)]
+    assert set(simulator.requests) == {"0599", "0501", "0607", VOLUME, MUTE, INPUT}
+    assert not hasattr(amp, "set_equalizer")
 
 
 def test_names_follow_the_panel() -> None:

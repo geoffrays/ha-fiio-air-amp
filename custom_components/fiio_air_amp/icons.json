@@ -7,11 +7,6 @@
       "volume_down": {
         "default": "mdi:volume-minus"
       }
-    },
-    "select": {
-      "equalizer": {
-        "default": "mdi:equalizer"
-      }
     }
   }
 }

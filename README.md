@@ -65,6 +65,11 @@ password, so never open it to the Internet.
 
 ## Updates
 
+**Upgrading to 0.5.1.** The experimental equalizer has been removed because
+its commands have not been verified on the AIR AMP. If you enabled it, remove
+references to the old selector from your dashboards and automations. Keep
+your existing FiiO entry, infrared settings and Apple Home pairing.
+
 **Previously installed by hand?** Back up any local changes. Install the stable
 release through the Marketplace once and restart Home Assistant. Keep the
 existing FiiO entry and dismiss any prompt to add another one. If you use
@@ -182,7 +187,6 @@ also works, without the title. Its arrow keys need
 | --- | --- | --- |
 | Media player | Yes | Volume, mute, input, what is playing |
 | Volume up, Volume down | Yes | One press each |
-| Equalizer | No | Experimental. Uses the preset codes of the K17. Unavailable if the amplifier does not answer. |
 
 The player also has the attributes `volume_raw`, `volume_max`, `input_id` and
 `input_label`.
@@ -206,11 +210,11 @@ The player also has the attributes `volume_raw`, `volume_max`, `input_id` and
 | Apple Home tile | Paired with a HomeKit client over the network, on Home Assistant 2026.12.3. Not yet checked in the Apple Home app |
 | moOde | Replies written from the source code of moOde 10.3.7 |
 | Infrared power | Two complete USB standby/wake cycles with FLIRC Gen2 4.6.5 and Core 2026.12.3, one from Apple Home on Mac and one from Home Assistant. Original HomeKit Bridge tile retained. |
-| Automated suite | 149 tests passed on each of Core 2026.10.4 and 2026.12.3 with a simulated amplifier. |
+| Automated suite | 148 tests passed on each of Core 2026.10.4 and 2026.12.3 with a simulated amplifier. |
 | HomeKit Bridge | On a real AIR AMP, a 1% request through the receiver code produced 1/90. |
 | Existing Apple Home pairing | Verified on upgrade from 0.3.0 to 0.4.0b2. The same tile switched USB → Optical → USB. The amplifier reported 3 → 1 → 1 out of 90. |
 | Marketplace installation | On Home Assistant 2026.12.3, switching a manual 0.4.0 installation to the Marketplace preserved the existing player and HomeKit Bridge pairing. Apple Home showed a single receiver after restart. |
-| Song information and equalizer | Documented for the K17, not confirmed on the AIR AMP |
+| Song information | Documented for the K17, not confirmed on the AIR AMP |
 
 Research notes, in French: [protocol and firmware](docs/firmware-air-amp.fr.md),
 [standby and wake over Wi-Fi](docs/veille-wifi.fr.md).
@@ -224,7 +228,7 @@ pytest --cov
 
 The tests use a local simulator. They never contact an amplifier.
 
-For 0.5.0, the standard test run used Python 3.14 and
+For 0.5.1, the standard test run used Python 3.14 and
 `pytest-homeassistant-custom-component==0.13.375`, which pins Core 2026.10.4.
 For the second run, a separate environment used Core 2026.12.3 with its
 SQLAlchemy 2.1.9 dependency. In that environment only, the test helper

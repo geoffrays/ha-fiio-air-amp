@@ -13,7 +13,7 @@ from .const import CONF_RESTORE_LEVEL, CONF_TILE, DOMAIN
 from .coordinator import AirAmpConfigEntry, AirAmpCoordinator
 
 _LOGGER = logging.getLogger(__name__)
-PLATFORMS = [Platform.BUTTON, Platform.MEDIA_PLAYER, Platform.SELECT]
+PLATFORMS = [Platform.BUTTON, Platform.MEDIA_PLAYER]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: AirAmpConfigEntry) -> bool:
@@ -57,19 +57,29 @@ async def async_unload_entry(hass: HomeAssistant, entry: AirAmpConfigEntry) -> b
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: AirAmpConfigEntry) -> bool:
-    """Keep the original entity and require explicit opt-in to restoring volume."""
+    """Keep the receiver and its options when upgrading older entries."""
     if entry.version > 1:
         return False
-    if entry.minor_version < 3:
+    if entry.minor_version < 4:
+        # Match the retired control by unique ID, even if the user renamed it.
+        registry = er.async_get(hass)
+        for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+            if (
+                entity.domain == "select"
+                and entity.platform == DOMAIN
+                and entity.unique_id == f"{entry.entry_id}_equalizer"
+            ):
+                registry.async_remove(entity.entity_id)
+
         # Beta 1 saved True even when the user only changed another option.
         options = dict(entry.options)
-        if CONF_RESTORE_LEVEL in options:
+        if entry.minor_version < 3 and CONF_RESTORE_LEVEL in options:
             options[CONF_RESTORE_LEVEL] = False
         hass.config_entries.async_update_entry(
             entry,
             unique_id=None if entry.minor_version < 2 else entry.unique_id,
             options=options,
-            minor_version=3,
+            minor_version=4,
         )
     return True
 

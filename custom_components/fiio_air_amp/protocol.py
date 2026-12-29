@@ -44,19 +44,6 @@ SOURCES_FR = {2: "Optique", 4: "Entrée ligne", 8: "Lecture locale"}
 # Inputs whose audio the amplifier decodes itself. The others only carry samples.
 METADATA_SOURCES = frozenset({6, 7, 8})
 
-# Codes documented for the FiiO K17, which shares this protocol.
-EQUALIZERS = {
-    0xFF: "off",
-    0x00: "jazz",
-    0x01: "rock",
-    0x02: "rnb",
-    0x03: "hip_hop",
-    0x04: "pop",
-    0x05: "dance",
-    0x06: "classical",
-    **{0xA0 + index: f"custom_{index + 1}" for index in range(10)},
-}
-
 CONNECT_TIMEOUT = 4.0
 REPLY_TIMEOUT = 3.0
 OPTIONAL_REPLY_TIMEOUT = 1.0
@@ -102,7 +89,6 @@ class Status:
     muted: bool | None = None
     firmware: str | None = None
     track: Track | None = None
-    equalizer: int | None = None
 
     @property
     def source(self) -> str:
@@ -259,7 +245,6 @@ class AirAmp:
         self.max_rise = DEFAULT_MAX_RISE
         self.restore_level = DEFAULT_RESTORE_LEVEL
         self.keep_connected = False
-        self.read_equalizer = False
         self.listener: Callable[[Status], None] | None = None
 
         self.state: Status | None = None
@@ -341,8 +326,6 @@ class AirAmp:
                 state = replace(state, input_id=value, track=None)
             elif tag == b"aa04" and value in (0, 1) and state.muted is not None:
                 state = replace(state, muted=bool(value))
-            elif tag == b"a639":
-                state = replace(state, equalizer=value)
         if state != self.state:
             self.state = state
             # During an operation, its verified result is published instead.
@@ -369,13 +352,8 @@ class AirAmp:
                 self.close()
                 raise
             else:
-                if self.state:
-                    same_input = self.state.input_id == status.input_id
-                    status = replace(
-                        status,
-                        track=self.state.track if same_input else None,
-                        equalizer=self.state.equalizer,
-                    )
+                if self.state and self.state.input_id == status.input_id:
+                    status = replace(status, track=self.state.track)
                 self.state = status
                 return status
         raise AssertionError("unreachable")
@@ -404,8 +382,6 @@ class AirAmp:
             if status.input_id in METADATA_SOURCES and self._track_misses < 2:
                 reply = await self._optional(_frame("0202"), b"a202")
                 self._track_misses = 0 if reply is not None else self._track_misses + 1
-            if self.read_equalizer:
-                await self._optional(_frame("0639", "0000"), b"a639")
             assert self.state
             return self.state
 
@@ -553,21 +529,3 @@ class AirAmp:
                 if target > after.volume:
                     after = await self._write_level(target)
             return after
-
-    async def set_equalizer(self, code: int) -> Status:
-        """Select an equalizer preset."""
-        if type(code) is not int or code not in EQUALIZERS:
-            raise ValueError("Unknown equalizer")
-        async with self._operation():
-            await self._status()
-            link = await self._connect()
-            try:
-                await link.request(_frame("0690", f"{code:04x}"), b"a639")
-            except LINK_ERRORS:
-                self.close()
-            await self._status()
-            reply = await self._optional(_frame("0639", "0000"), b"a639")
-            if reply is None or reply.lower() != f"{code:04x}".encode("ascii"):
-                raise ProtocolError("The amplifier did not confirm the equalizer")
-            assert self.state
-            return self.state

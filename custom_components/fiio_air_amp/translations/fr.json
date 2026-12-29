@@ -133,31 +133,6 @@
       "volume_down": {
         "name": "Volume moins"
       }
-    },
-    "select": {
-      "equalizer": {
-        "name": "Égaliseur",
-        "state": {
-          "off": "Désactivé",
-          "jazz": "Jazz",
-          "rock": "Rock",
-          "rnb": "R&B",
-          "hip_hop": "Hip-Hop",
-          "pop": "Pop",
-          "dance": "Dance",
-          "classical": "Classique",
-          "custom_1": "Personnalisé 1",
-          "custom_2": "Personnalisé 2",
-          "custom_3": "Personnalisé 3",
-          "custom_4": "Personnalisé 4",
-          "custom_5": "Personnalisé 5",
-          "custom_6": "Personnalisé 6",
-          "custom_7": "Personnalisé 7",
-          "custom_8": "Personnalisé 8",
-          "custom_9": "Personnalisé 9",
-          "custom_10": "Personnalisé 10"
-        }
-      }
     }
   },
   "exceptions": {

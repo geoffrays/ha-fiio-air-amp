@@ -7,7 +7,6 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.importlib import async_import_module
-from homeassistant.requirements import async_get_integration_with_requirements
 
 from .const import CONF_RESTORE_LEVEL, CONF_TILE, DOMAIN
 from .coordinator import AirAmpConfigEntry, AirAmpCoordinator
@@ -37,8 +36,6 @@ async def _async_start_tile(hass: HomeAssistant, entry: AirAmpConfigEntry) -> No
     )
     assert player
     try:
-        # Use the HomeKit library in the version that Home Assistant ships.
-        await async_get_integration_with_requirements(hass, "homekit")
         module = await async_import_module(hass, f"{__name__}.tile")
         tile = module.Tile(hass, entry, player)
         await tile.async_start()

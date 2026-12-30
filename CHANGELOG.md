@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.2 — 2026-12-30
+
+- Declare the Apple Home tile and QR code libraries in the integration
+  manifest so Home Assistant can install them before setup. Starting the tile
+  no longer loads HomeKit Bridge's requirements.
+- Keep the existing receiver and Apple Home pairing. The standalone tile
+  remains optional.
+
 ## 0.5.1 — 2026-12-29
 
 - Remove the experimental equalizer. Its preset codes were documented for

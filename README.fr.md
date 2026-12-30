@@ -66,11 +66,16 @@ mot de passe. Ne l’ouvre jamais sur Internet.
 
 ## Mises à jour
 
-**Passage à la 0.5.1.** L’égaliseur expérimental a été retiré car ses
+**Passage à la 0.5.2.** Home Assistant gère désormais les bibliothèques de
+Maison avant le démarrage de l’intégration, même si la tuile facultative est
+désactivée. Conserve l’entrée FiiO, les réglages infrarouges et le jumelage
+Maison existants.
+
+**Tu viens de la 0.5.0 ou d’une version antérieure ?** L’égaliseur
+expérimental a été retiré en 0.5.1 car ses
 commandes restent à vérifier sur l’AIR AMP. Si tu l’avais activé, retire
 les références à son ancien sélecteur de tes tableaux de bord et de tes
-automatisations. Conserve l’entrée FiiO, les réglages infrarouges et le
-jumelage Maison existants.
+automatisations.
 
 **Tu avais copié les fichiers à la main ?** Sauvegarde tes modifications locales.
 Installe la version stable depuis le Marketplace une fois, puis redémarre
@@ -159,9 +164,11 @@ réessayer. Pour désactiver l’option, vide les trois champs et valide.
 
 ## Apple Maison
 
-La tuile facultative affiche le morceau en cours ou l’entrée active. Elle
-utilise un jumelage distinct. Suis ces étapes uniquement si tu souhaites
-utiliser cette tuile.
+La tuile facultative affiche le morceau en cours ou l’entrée active. Home
+Assistant installe les bibliothèques nécessaires avant le démarrage de
+l’intégration. La tuile fonctionne sans pont HomeKit et utilise un jumelage
+distinct. Si le pont expose déjà ton ampli dans Maison, laisse la tuile
+désactivée pour éviter un doublon.
 
 1. Ouvre **Configurer → Tuile Apple Maison** et active-la.
 2. Ouvre **Configurer → Jumeler avec Maison** pour voir le QR code.
@@ -218,7 +225,7 @@ Le lecteur possède aussi les attributs `volume_raw`, `volume_max`, `input_id` e
 | Tuile Apple Maison | Jumelée avec un client HomeKit par le réseau, sur Home Assistant 2026.12.3. Pas encore vérifiée dans l’app Maison |
 | moOde | Réponses écrites d’après le code source de moOde 10.3.7 |
 | Veille infrarouge | Deux cycles complets sur USB avec FLIRC Gen2 4.6.5 et Core 2026.12.3, un depuis Maison sur Mac et un depuis Home Assistant. Fiche du pont existant conservée. |
-| Tests automatisés | 148 tests réussis avec un ampli simulé sur chacune des versions 2026.10.4 et 2026.12.3 de Core. |
+| Tests automatisés | 149 tests réussis avec un ampli simulé sur chacune des versions 2026.10.4 et 2026.12.3 de Core. |
 | Pont HomeKit | Sur un AIR AMP réel, une consigne de 1 % via le code du récepteur a donné 1/90. |
 | Jumelage Maison existant | Conservé lors du passage de la 0.3.0 à la 0.4.0b2. La même fiche a permis le passage USB → Optique → USB. L’ampli a indiqué 3 → 1 → 1 sur 90. |
 | Installation via le Marketplace | Avec Home Assistant 2026.12.3, le passage de la 0.4.0 manuelle au Marketplace a conservé le lecteur et le jumelage HomeKit. Après redémarrage, Maison affichait une seule fiche pour l’ampli. |
@@ -236,10 +243,10 @@ pytest --cov
 
 Les tests utilisent un simulateur local. Ils ne contactent jamais un ampli.
 
-Pour la 0.5.1, le premier essai utilise Python 3.14 et
+Pour la 0.5.2, le premier essai utilise Python 3.14, HAP-python 5.0.0 et
 `pytest-homeassistant-custom-component==0.13.375`, qui impose Core 2026.10.4.
-Le second utilise un environnement distinct avec Core 2026.12.3 et SQLAlchemy
-2.1.9. Dans cet environnement, le lanceur de tests charge `homeassistant` avant
+Le second utilise un environnement distinct avec Core 2026.12.3, HAP-python
+5.2.0 et SQLAlchemy 2.1.9. Dans cet environnement, le lanceur de tests charge `homeassistant` avant
 pytest pour l’alias HTTPX et fournit une fonction de compatibilité vide pour
 `_clear_logger_overwrites`, absente de cette version de Core. Les deux essais utilisent le code d’origine du pont
 HomeKit et du lecteur multimédia de chaque version de Core.

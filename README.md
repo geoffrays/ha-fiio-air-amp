@@ -65,10 +65,13 @@ password, so never open it to the Internet.
 
 ## Updates
 
-**Upgrading to 0.5.1.** The experimental equalizer has been removed because
+**Upgrading to 0.5.2.** Home Assistant now handles the Apple Home libraries
+before setup, even when the optional tile is off. Keep your existing FiiO
+entry, infrared settings and Apple Home pairing.
+
+**Coming from 0.5.0 or earlier?** The experimental equalizer was removed in 0.5.1 because
 its commands have not been verified on the AIR AMP. If you enabled it, remove
-references to the old selector from your dashboards and automations. Keep
-your existing FiiO entry, infrared settings and Apple Home pairing.
+references to the old selector from your dashboards and automations.
 
 **Previously installed by hand?** Back up any local changes. Install the stable
 release through the Marketplace once and restart Home Assistant. Keep the
@@ -152,8 +155,10 @@ and USB cable before retrying. To disable, clear all three fields and save.
 
 ## Apple Home
 
-The optional tile shows the current song or the active input. It uses a
-separate pairing. Follow these steps only if you want to use that tile.
+The optional tile shows the current song or the active input. Home Assistant
+installs the required libraries before setup. The tile works without HomeKit
+Bridge and uses a separate pairing. If your amplifier is already in Apple
+Home through the bridge, leave the tile off to avoid a duplicate.
 
 1. Open **Configure → Apple Home tile** and turn it on.
 2. Open **Configure → Pair with Apple Home** to see the QR code.
@@ -210,7 +215,7 @@ The player also has the attributes `volume_raw`, `volume_max`, `input_id` and
 | Apple Home tile | Paired with a HomeKit client over the network, on Home Assistant 2026.12.3. Not yet checked in the Apple Home app |
 | moOde | Replies written from the source code of moOde 10.3.7 |
 | Infrared power | Two complete USB standby/wake cycles with FLIRC Gen2 4.6.5 and Core 2026.12.3, one from Apple Home on Mac and one from Home Assistant. Original HomeKit Bridge tile retained. |
-| Automated suite | 148 tests passed on each of Core 2026.10.4 and 2026.12.3 with a simulated amplifier. |
+| Automated suite | 149 tests passed on each of Core 2026.10.4 and 2026.12.3 with a simulated amplifier. |
 | HomeKit Bridge | On a real AIR AMP, a 1% request through the receiver code produced 1/90. |
 | Existing Apple Home pairing | Verified on upgrade from 0.3.0 to 0.4.0b2. The same tile switched USB → Optical → USB. The amplifier reported 3 → 1 → 1 out of 90. |
 | Marketplace installation | On Home Assistant 2026.12.3, switching a manual 0.4.0 installation to the Marketplace preserved the existing player and HomeKit Bridge pairing. Apple Home showed a single receiver after restart. |
@@ -228,10 +233,10 @@ pytest --cov
 
 The tests use a local simulator. They never contact an amplifier.
 
-For 0.5.1, the standard test run used Python 3.14 and
+For 0.5.2, the standard test run used Python 3.14, HAP-python 5.0.0 and
 `pytest-homeassistant-custom-component==0.13.375`, which pins Core 2026.10.4.
-For the second run, a separate environment used Core 2026.12.3 with its
-SQLAlchemy 2.1.9 dependency. In that environment only, the test helper
+The second run used a separate environment with Core 2026.12.3, HAP-python
+5.2.0 and SQLAlchemy 2.1.9. In that environment only, the test helper
 loaded `homeassistant` before pytest for the HTTPX alias and supplied a
 no-op compatibility function for the removed `_clear_logger_overwrites`. Both runs used
 the unmodified HomeKit Bridge and media player code from their Core versions.

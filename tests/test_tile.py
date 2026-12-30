@@ -3,9 +3,11 @@
 import os
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from homeassistant.loader import async_get_integration
 import pytest
 
 from custom_components.fiio_air_amp import tile as tile_module
+from custom_components.fiio_air_amp.const import DOMAIN
 from custom_components.fiio_air_amp.tile import clean_name
 
 from .test_integration import setup
@@ -21,7 +23,6 @@ def _no_network(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(tile_module, "SONG_DELAY", 0)
     with (
-        patch("custom_components.fiio_air_amp.async_get_integration_with_requirements"),
         patch.object(
             tile_module.zeroconf,
             "async_get_async_instance",
@@ -184,8 +185,19 @@ async def test_remote_keys(hass, published, simulator) -> None:
     assert len(calls) == 1
 
 
+async def test_tile_requirements(hass) -> None:
+    """Declare the tile and QR libraries before the config entry starts."""
+    integration = await async_get_integration(hass, DOMAIN)
+    assert {"HAP-python>=5.0.0", "PyQRCode>=1.2.1", "base36>=0.1.1"} <= set(
+        integration.requirements
+    )
+    assert "homekit" not in integration.dependencies
+
+
 async def test_pairing(hass, published) -> None:
+    """Pair the standalone tile without setting up HomeKit Bridge."""
     entry, tile = published
+    assert "homekit" not in hass.config.components
     assert not tile.paired
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["menu_options"][0] == "pairing"

@@ -15,5 +15,10 @@
   "integration_type": "device",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/geoffrays/ha-fiio-air-amp/issues",
-  "version": "0.5.1"
+  "requirements": [
+    "HAP-python>=5.0.0",
+    "PyQRCode>=1.2.1",
+    "base36>=0.1.1"
+  ],
+  "version": "0.5.2"
 }
